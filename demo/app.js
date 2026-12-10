@@ -254,6 +254,16 @@ function renderSeriesDots() {
   }
 }
 
+function camFail(hint, code) {
+  const box = $('#cam-err');
+  box.hidden = false;
+  box.innerHTML = `<b>${t().cameraError}${code ? ' — ' + code : ''}</b><br>${hint}`;
+  $('#btn-retry').hidden = false;
+  $('#action-pill').textContent = '—';
+  $('#blob').className = 'blob';
+  $('#overlay').innerHTML = '';
+}
+
 async function startRecording() {
   show('screen-record');
   $('#cam-err').hidden = true;
@@ -264,17 +274,23 @@ async function startRecording() {
   state.stepIndex = 0;
   renderSeriesDots();
 
+  // Kamera faqat xavfsiz manzilda ishlaydi: https:// yoki http://localhost.
+  // file:// da brauzer hatto so'ramaydi — darhol NotAllowedError beradi.
+  if (location.protocol === 'file:') return camFail(t().hintFile);
+  if (!window.isSecureContext) return camFail(t().hintInsecure);
+  if (!navigator.mediaDevices?.getUserMedia) return camFail(t().hintInsecure);
+
   try {
     state.stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } },
       audio: false,
     });
   } catch (e) {
-    $('#cam-err').hidden = false;
-    $('#cam-err').textContent = `${t().cameraError} — ${e.name}. ${t().allowCamera}`;
-    $('#btn-retry').hidden = false;
-    $('#action-pill').textContent = '—';
-    return;
+    const hint =
+      e.name === 'NotAllowedError' || e.name === 'SecurityError' ? t().hintDenied :
+      e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? t().hintNotFound :
+      t().allowCamera;
+    return camFail(`${hint}`, e.name);
   }
 
   $('#cam').srcObject = state.stream;
