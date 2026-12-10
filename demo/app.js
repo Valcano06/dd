@@ -1,5 +1,5 @@
 import { LANGS, T } from './i18n.js';
-import { loadDetector, readFrame, matches, setBaseline, THRESHOLDS } from './detect.js';
+import { loadDetector, readFrame, matches, setBaseline, THRESHOLDS, relative } from './detect.js';
 
 /* ---------- sozlamalar ---------- */
 const CONFIG = {
@@ -259,8 +259,13 @@ function buildRound() {
     // Serverda tanlangan ketma-ketlik
     picks = serverKeys.map((k) => PROMPTS.find((p) => p.key === k)).filter(Boolean);
   } else {
-    const pool = [...PROMPTS];
+    // Server yo'q bo'lsa: birinchi seriya doim kulish bilan boshlanadi
     picks = [];
+    const pool = [...PROMPTS];
+    if (state.round === 0) {
+      const i = pool.findIndex((p) => p.key === 'smile');
+      if (i >= 0) picks.push(pool.splice(i, 1)[0]);
+    }
     while (picks.length < CONFIG.promptsPerRound && pool.length) {
       picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     }
@@ -472,6 +477,27 @@ function calibrate(timeoutMs = 15000) {
 }
 
 /** Harakat bajarilishini kutadi. Detektor bo'lmasa — vaqt bo'yicha o'tadi. */
+const DEBUG = new URLSearchParams(location.search).has('debug');
+
+/** ?debug=1 bo'lsa: burchaklarni ekranga chiqaradi. */
+function showDebug(key, r, ok) {
+  let box = document.getElementById('dbg');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'dbg';
+    box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;background:#000c;' +
+      'color:#fff;font:13px/1.5 monospace;padding:8px 10px;border-radius:8px;white-space:pre';
+    document.body.appendChild(box);
+  }
+  if (!r.face) { box.textContent = `${key}\nyuz topilmadi`; return; }
+  const d = relative(r);
+  box.textContent =
+    `${key}  ${ok ? 'OK' : '—'}\n` +
+    `yaw   ${d.yaw.toFixed(1).padStart(6)}  (+ = chapga)\n` +
+    `pitch ${d.pitch.toFixed(1).padStart(6)}  (+ = yuqoriga)\n` +
+    `smile ${r.smile.toFixed(2).padStart(6)}`;
+}
+
 function awaitStep(step, deadline) {
   return new Promise((resolve) => {
     const video = $('#cam');
@@ -490,8 +516,10 @@ function awaitStep(step, deadline) {
       let r = { face: false };
       try { r = readFrame(video, performance.now()); } catch { /* kadr tayyor emas */ }
       window.__face = r;   // chegaralarni sozlash uchun: konsolda __face ni qarang
+      const ok = matches(step.key, r);
+      if (DEBUG) showDebug(step.key, r, ok);
 
-      if (matches(step.key, r)) {
+      if (ok) {
         if (!heldSince) heldSince = performance.now();
         if (performance.now() - heldSince >= THRESHOLDS.holdMs) return resolve(true);
       } else {

@@ -9,8 +9,9 @@ const MODEL_URL = './models/face_landmarker.task';
 
 // Chegaralar (daraja / 0..1). Kerak bo'lsa shu yerdan sozlanadi.
 export const THRESHOLDS = {
-  yaw: 16,          // chapga/o'ngga burilish
-  pitch: 12,        // yuqoriga/pastga
+  yaw: 14,          // chapga/o'ngga burilish
+  pitch: 10,        // yuqoriga/pastga
+  diag: 0.6,        // qiyshiq yo'nalishlarda har bir o'qdan shuncha ulush yetarli
   center: 10,       // "kameraga qarang" uchun ruxsat etilgan og'ish
   smile: 0.42,      // blendshape qiymati
   holdMs: 450,      // shartni shuncha vaqt ushlab turish kerak
@@ -21,6 +22,11 @@ export const THRESHOLDS = {
 // Nol nuqta: foydalanuvchi to'g'ri qaragandagi burchaklar.
 // Kamera yuzdan past/baland turgani va odamlarning anatomiyasi har xilligi uchun kerak.
 let baseline = { yaw: 0, pitch: 0 };
+
+// Ishorani URL dan almashtirish mumkin: ?flipyaw=1 / ?flippitch=1
+const q = new URLSearchParams(location.search);
+const YAW_SIGN   = q.has('flipyaw')   ? -1 : 1;   // musbat = foydalanuvchining CHAP tomoni
+const PITCH_SIGN = q.has('flippitch') ? -1 : 1;   // musbat = YUQORI
 export function setBaseline(r) { baseline = { yaw: r.yaw, pitch: r.pitch }; }
 export function getBaseline() { return { ...baseline }; }
 
@@ -119,16 +125,16 @@ export function readFrame(video, timestampMs) {
   return { face: true, yaw, pitch, smile };
 }
 
-/** Harakat bajarildimi? Kamera ko'zgu bo'lgani uchun chap/o'ng almashtiriladi. */
+/** Harakat bajarildimi? */
 export function matches(key, r) {
   if (!r.face) return false;
   const T = THRESHOLDS;
-  const yaw = r.yaw - baseline.yaw;      // nol nuqtaga nisbatan
-  const pitch = r.pitch - baseline.pitch;
-  const left  = yaw >  T.yaw;            // foydalanuvchi o'z chapiga qaraganda yaw musbat
-  const right = yaw < -T.yaw;
-  const up    = pitch >  T.pitch;
-  const down  = pitch < -T.pitch;
+  const yaw = (r.yaw - baseline.yaw) * YAW_SIGN;
+  const pitch = (r.pitch - baseline.pitch) * PITCH_SIGN;
+
+  // Qiyshiq yo'nalishlar uchun har bir o'qdan to'liq emas, ulush yetarli:
+  // odam bir vaqtda 16° yon va 12° past qarashi qiyin.
+  const dy = T.yaw * T.diag, dp = T.pitch * T.diag;
 
   switch (key) {
     case 'camera':
@@ -137,14 +143,22 @@ export function matches(key, r) {
     case 'hold':
       return Math.abs(yaw) < T.center && Math.abs(pitch) < T.center && isSteady(700, 3.5);
     case 'smile':     return r.smile > T.smile;
-    case 'left':      return left;
-    case 'right':     return right;
-    case 'up':        return up;
-    case 'down':      return down;
-    case 'upLeft':    return up && left;
-    case 'upRight':   return up && right;
-    case 'downLeft':  return down && left;
-    case 'downRight': return down && right;
+    case 'left':      return yaw >  T.yaw;
+    case 'right':     return yaw < -T.yaw;
+    case 'up':        return pitch >  T.pitch;
+    case 'down':      return pitch < -T.pitch;
+    case 'upLeft':    return pitch >  dp && yaw >  dy;
+    case 'upRight':   return pitch >  dp && yaw < -dy;
+    case 'downLeft':  return pitch < -dp && yaw >  dy;
+    case 'downRight': return pitch < -dp && yaw < -dy;
     default:          return false;
   }
+}
+
+/** Nisbiy burchaklar — ekrandagi debug uchun. */
+export function relative(r) {
+  return {
+    yaw: (r.yaw - baseline.yaw) * YAW_SIGN,
+    pitch: (r.pitch - baseline.pitch) * PITCH_SIGN,
+  };
 }

@@ -15,20 +15,17 @@ function pick(arr, n) {
   return out;
 }
 
-/** rounds × promptsPerRound ta harakat. Har bir seriyada "smile" kamida bir marta. */
+/** rounds × promptsPerRound ta harakat.
+ *  Birinchi seriya doim "smile" bilan boshlanadi — namunadagi oqim shunday. */
 function buildChallenge({ rounds = 4, promptsPerRound = 4 } = {}) {
   const script = [];
-  const smileRound = crypto.randomInt(rounds);
   for (let r = 0; r < rounds; r++) {
-    const prompts = r === smileRound
-      ? ['smile', ...pick(DIRECTIONS, promptsPerRound - 1)]
-      : pick(ALL, promptsPerRound);
-    // "smile" birinchi bo'lib qolmasligi uchun aralashtiramiz
-    for (let i = prompts.length - 1; i > 0; i--) {
-      const j = crypto.randomInt(i + 1);
-      [prompts[i], prompts[j]] = [prompts[j], prompts[i]];
+    if (r === 0) {
+      // Kulish birinchi, qolgan yo'nalishlar tasodifiy
+      script.push(['smile', ...pick(DIRECTIONS, promptsPerRound - 1)]);
+    } else {
+      script.push(pick(ALL, promptsPerRound));
     }
-    script.push(prompts);
   }
   return script;
 }
