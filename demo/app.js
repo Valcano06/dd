@@ -276,7 +276,14 @@ async function startRecording() {
 
   // Kamera faqat xavfsiz manzilda ishlaydi: https:// yoki http://localhost.
   // file:// da brauzer hatto so'ramaydi — darhol NotAllowedError beradi.
+  const inFrame = window.self !== window.top;
+  const policyBlocks =
+    document.featurePolicy && typeof document.featurePolicy.allowsFeature === 'function'
+      ? !document.featurePolicy.allowsFeature('camera')
+      : false;
+
   if (location.protocol === 'file:') return camFail(t().hintFile);
+  if (inFrame && policyBlocks) return camFail(t().hintFrame);
   if (!window.isSecureContext) return camFail(t().hintInsecure);
   if (!navigator.mediaDevices?.getUserMedia) return camFail(t().hintInsecure);
 
@@ -287,6 +294,7 @@ async function startRecording() {
     });
   } catch (e) {
     const hint =
+      (e.name === 'NotAllowedError' || e.name === 'SecurityError') && inFrame ? t().hintFrame :
       e.name === 'NotAllowedError' || e.name === 'SecurityError' ? t().hintDenied :
       e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? t().hintNotFound :
       t().allowCamera;
