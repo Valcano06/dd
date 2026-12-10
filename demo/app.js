@@ -259,13 +259,11 @@ function buildRound() {
     // Serverda tanlangan ketma-ketlik
     picks = serverKeys.map((k) => PROMPTS.find((p) => p.key === k)).filter(Boolean);
   } else {
-    // Server yo'q bo'lsa: birinchi seriya doim kulish bilan boshlanadi
+    // Server yo'q bo'lsa: har bir seriya kulish bilan boshlanadi
     picks = [];
     const pool = [...PROMPTS];
-    if (state.round === 0) {
-      const i = pool.findIndex((p) => p.key === 'smile');
-      if (i >= 0) picks.push(pool.splice(i, 1)[0]);
-    }
+    const i = pool.findIndex((p) => p.key === 'smile');
+    if (i >= 0) picks.push(pool.splice(i, 1)[0]);
     while (picks.length < CONFIG.promptsPerRound && pool.length) {
       picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     }

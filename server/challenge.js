@@ -16,16 +16,11 @@ function pick(arr, n) {
 }
 
 /** rounds × promptsPerRound ta harakat.
- *  Birinchi seriya doim "smile" bilan boshlanadi — namunadagi oqim shunday. */
+ *  Har bir seriya "smile" bilan boshlanadi, qolgani tasodifiy yo'nalishlar. */
 function buildChallenge({ rounds = 4, promptsPerRound = 4 } = {}) {
   const script = [];
   for (let r = 0; r < rounds; r++) {
-    if (r === 0) {
-      // Kulish birinchi, qolgan yo'nalishlar tasodifiy
-      script.push(['smile', ...pick(DIRECTIONS, promptsPerRound - 1)]);
-    } else {
-      script.push(pick(ALL, promptsPerRound));
-    }
+    script.push(['smile', ...pick(DIRECTIONS, promptsPerRound - 1)]);
   }
   return script;
 }
