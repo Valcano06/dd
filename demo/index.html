@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#1c1c1c">
+<title>Liveness Check — Demo</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 1. TIL TANLASH -->
+<section class="screen active" id="screen-lang">
+  <div class="card lang-card">
+    <h1 id="lang-title">Choose your language</h1>
+    <div class="lang-list" id="lang-list"></div>
+  </div>
+</section>
+
+<!-- 2. SESSIYA / PROGRESS -->
+<section class="screen" id="screen-session">
+  <div class="card session-card">
+    <div class="session-top">
+      <span class="muted"><span data-t="sessionExpires"></span> <b id="session-timer">30:00</b></span>
+      <button class="icon-btn" id="session-close" aria-label="Close">&times;</button>
+    </div>
+    <hr>
+    <div class="progress-box">
+      <div class="progress-head">
+        <span class="progress-title">🎖️ <span data-t="profileProgress"></span></span>
+        <span class="progress-pct">100%</span>
+      </div>
+      <hr class="thin">
+      <div class="task-pill">
+        <span>🎥 <span data-t="approvedVideos"></span></span>
+        <span class="chip">2/2</span>
+        <div class="bar"><i style="width:100%"></i></div>
+      </div>
+    </div>
+    <button class="btn-primary" id="go-guide"><span class="circ">→</span> <span data-t="proceed"></span></button>
+    <h3 class="files-head" data-t="files"></h3>
+  </div>
+</section>
+
+<!-- 3. YO'RIQNOMA SLAYDLARI -->
+<section class="screen" id="screen-guide">
+  <div class="guide-wrap">
+    <div class="lang-tabs" id="lang-tabs"></div>
+    <div class="info-dot" id="info-dot" title="info">i</div>
+
+    <div class="slide-card">
+      <div class="panels" id="panels"></div>
+      <div class="caption" id="caption"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn-back" id="btn-back">← <span data-t="back"></span></button>
+      <button class="btn-next" id="btn-next"><span data-t="next"></span> →</button>
+    </div>
+    <div class="dots" id="dots"></div>
+  </div>
+</section>
+
+<!-- 4. YOZIB OLISH -->
+<section class="screen record" id="screen-record">
+  <div class="rec-top">
+    <span id="rec-step">1/4</span>
+    <span id="rec-time" class="rec-time">30<small>s</small></span>
+  </div>
+  <div class="rec-body">
+    <div class="ring" id="ring">
+      <video id="cam" playsinline autoplay muted></video>
+      <div class="overlay" id="overlay"></div>
+      <div class="hint-arrow" id="hint-arrow"></div>
+    </div>
+    <div class="pill" id="action-pill">…</div>
+    <div class="pill small" id="action-pill-2"></div>
+    <p class="err" id="cam-err" hidden></p>
+    <button class="btn-next wide" id="btn-retry" hidden data-t="retry"></button>
+  </div>
+</section>
+
+<!-- 5. YAKUN -->
+<section class="screen" id="screen-done">
+  <div class="card done-card">
+    <div class="tick">✓</div>
+    <h2 data-t="done"></h2>
+    <p class="muted" data-t="doneSub"></p>
+    <video id="playback" controls playsinline></video>
+    <button class="btn-next wide" id="btn-restart" data-t="restart"></button>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
