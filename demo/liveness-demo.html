@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#1c1c1c">
+<title>Liveness Check — Demo</title>
+<style>
+:root{
+  --bg:#1e1e1e;
+  --card:#3a2d20;
+  --card-2:#4a3b2c;
+  --orange:#ff9f1a;
+  --green:#22a447;
+  --red:#e0483c;
+  --text:#f2ece4;
+  --muted:#a79c8e;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:"Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-weight:700;
+}
+.screen{display:none;min-height:100dvh;padding:24px 16px;align-items:center;justify-content:center}
+.screen.active{display:flex}
+
+.card{
+  background:linear-gradient(145deg,#3d3024,#342920);
+  border:1px solid #6b4f27;border-radius:22px;padding:28px 24px;
+  width:100%;max-width:720px;box-shadow:0 0 40px rgba(255,159,26,.08);
+}
+
+/* --- 1. til --- */
+.lang-card{max-width:620px}
+.lang-card h1{color:var(--orange);text-align:center;font-size:clamp(26px,5vw,40px);margin:8px 0 24px}
+.lang-list{display:flex;flex-direction:column;gap:16px}
+.lang-list button{
+  background:linear-gradient(145deg,#4c3d2d,#443628);color:var(--text);
+  border:1px solid #6b4f27;border-radius:14px;padding:18px;font:inherit;font-size:20px;cursor:pointer;
+}
+.lang-list button:hover{background:#56452f}
+
+/* --- 2. sessiya --- */
+.session-card{max-width:860px}
+.session-top{display:flex;justify-content:space-between;align-items:center}
+.muted{color:var(--muted);font-weight:600}
+.icon-btn{background:none;border:0;color:var(--muted);font-size:28px;cursor:pointer;line-height:1}
+hr{border:0;border-top:1px solid #5a4530;margin:18px 0}
+hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
+.progress-box{
+  border:1px solid #2fa34f;border-radius:16px;padding:18px;
+  background:rgba(47,163,79,.09);box-shadow:0 0 24px rgba(47,163,79,.25);
+}
+.progress-head{display:flex;justify-content:space-between;align-items:center}
+.progress-title{color:var(--orange);font-size:20px}
+.progress-pct{color:var(--orange);font-size:22px}
+.task-pill{
+  display:inline-flex;flex-wrap:wrap;align-items:center;gap:10px;
+  background:rgba(47,163,79,.25);border:1px solid rgba(47,163,79,.5);
+  border-radius:12px;padding:10px 14px;min-width:260px;
+}
+.chip{background:rgba(47,163,79,.45);border-radius:999px;padding:2px 12px;font-size:13px}
+.bar{flex-basis:100%;height:4px;background:rgba(0,0,0,.3);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#35d16a}
+.btn-primary{
+  width:100%;margin-top:26px;background:var(--orange);color:#1b1206;border:0;border-radius:14px;
+  padding:20px;font:inherit;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;
+}
+.circ{display:inline-grid;place-items:center;width:26px;height:26px;border:2px solid #1b1206;border-radius:50%;font-size:14px}
+.files-head{margin:22px 0 0}
+
+/* --- 3. slaydlar --- */
+.guide-wrap{width:100%;max-width:760px;margin:auto}
+.lang-tabs{display:flex;gap:10px;justify-content:center}
+.lang-tabs button{
+  background:transparent;color:var(--text);border:1px solid var(--orange);border-radius:999px;
+  padding:8px 20px;font:inherit;cursor:pointer;
+}
+.lang-tabs button.on{background:var(--orange);color:#1b1206}
+.info-dot{
+  width:26px;height:26px;margin:14px auto;border:2px solid var(--orange);color:var(--orange);
+  border-radius:50%;display:grid;place-items:center;font-size:15px;cursor:help;
+}
+.slide-card{background:#fff;border-radius:14px;overflow:hidden}
+.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:#fff}
+.panel{border:3px solid var(--red);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.panel.ok{border-color:var(--green)}
+.panel .ph{
+  flex:1;min-height:180px;display:grid;place-items:center;font-size:52px;
+  background:#ece7e1;color:#6b6257;text-align:center;padding:10px;
+}
+.panel img{width:100%;height:100%;min-height:180px;object-fit:cover;display:block}
+.panel .mark{background:#fbd6d3;color:var(--red);font-size:36px;text-align:center;padding:10px}
+.panel.ok .mark{background:#d4f5de;color:var(--green)}
+.caption{
+  display:flex;align-items:center;gap:14px;padding:16px;background:#f3fbf5;
+  border-top:4px solid var(--green);color:#15202b;font-size:clamp(15px,2.4vw,20px);
+}
+.caption .cicon{
+  flex:none;width:44px;height:44px;border-radius:12px;background:var(--green);color:#fff;
+  display:grid;place-items:center;font-size:22px;
+}
+.caption .hl{color:var(--green);border-bottom:3px solid #ffd84d}
+.caption .no{color:var(--red)}
+.caption .badge{display:block;color:var(--green);font-size:13px;letter-spacing:.5px}
+.nav-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.btn-back,.btn-next{
+  border:0;border-radius:12px;padding:18px;font:inherit;font-size:18px;color:#fff;cursor:pointer;
+}
+.btn-back{background:var(--red)}
+.btn-next{background:var(--green);box-shadow:0 0 22px rgba(47,163,79,.4)}
+.btn-next.wide{width:100%;margin-top:18px}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#5a4530}
+.dots i.on{background:var(--orange)}
+
+/* --- 4. yozish --- */
+.screen.record{background:#fff;color:#111;padding:0;flex-direction:column;justify-content:flex-start}
+.rec-top{
+  width:100%;background:#000;color:#fff;display:flex;justify-content:center;gap:28px;align-items:baseline;
+  padding:14px 16px;font-size:20px;
+}
+.rec-time{color:#7aa7ff;font-size:26px}
+.rec-time small{font-size:13px}
+.rec-body{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 16px}
+.ring{
+  position:relative;width:min(78vw,320px);aspect-ratio:1;border-radius:50%;overflow:hidden;
+  border:4px solid #555;background:#ddd;
+}
+.ring.good{border-color:var(--green)}
+.ring video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:blur(2px)}
+.overlay{
+  position:absolute;inset:0;display:grid;place-items:center;font-size:84px;
+  text-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none;
+}
+.overlay .lbl{
+  position:absolute;top:58%;left:0;right:0;text-align:center;color:#ffd84d;font-size:34px;
+  -webkit-text-stroke:2px #5a3b00;
+}
+.hint-arrow{
+  position:absolute;top:50%;transform:translateY(-50%);width:0;height:0;font-size:40px;color:var(--red);
+  transition:opacity .2s;opacity:0;display:grid;place-items:center;
+}
+.pill{
+  background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.14);
+  padding:18px 24px;font-size:24px;min-width:min(70vw,300px);text-align:center;
+}
+.pill.small{font-size:30px;min-height:64px;display:grid;place-items:center}
+.err{color:var(--red);text-align:center;max-width:320px}
+
+/* --- 5. yakun --- */
+.done-card{max-width:520px;text-align:center}
+.tick{
+  width:76px;height:76px;margin:0 auto 14px;border-radius:50%;background:var(--green);color:#fff;
+  display:grid;place-items:center;font-size:42px;
+}
+#playback{width:100%;border-radius:12px;margin-top:16px;background:#000}
+
+@media(max-width:520px){
+  .panel .ph,.panel img{min-height:130px}
+  .screen{padding:16px 10px}
+}
+
+</style>
+</head>
+<body>
+
+<!-- 1. TIL TANLASH -->
+<section class="screen active" id="screen-lang">
+  <div class="card lang-card">
+    <h1 id="lang-title">Choose your language</h1>
+    <div class="lang-list" id="lang-list"></div>
+  </div>
+</section>
+
+<!-- 2. SESSIYA / PROGRESS -->
+<section class="screen" id="screen-session">
+  <div class="card session-card">
+    <div class="session-top">
+      <span class="muted"><span data-t="sessionExpires"></span> <b id="session-timer">30:00</b></span>
+      <button class="icon-btn" id="session-close" aria-label="Close">&times;</button>
+    </div>
+    <hr>
+    <div class="progress-box">
+      <div class="progress-head">
+        <span class="progress-title">🎖️ <span data-t="profileProgress"></span></span>
+        <span class="progress-pct">100%</span>
+      </div>
+      <hr class="thin">
+      <div class="task-pill">
+        <span>🎥 <span data-t="approvedVideos"></span></span>
+        <span class="chip">2/2</span>
+        <div class="bar"><i style="width:100%"></i></div>
+      </div>
+    </div>
+    <button class="btn-primary" id="go-guide"><span class="circ">→</span> <span data-t="proceed"></span></button>
+    <h3 class="files-head" data-t="files"></h3>
+  </div>
+</section>
+
+<!-- 3. YO'RIQNOMA SLAYDLARI -->
+<section class="screen" id="screen-guide">
+  <div class="guide-wrap">
+    <div class="lang-tabs" id="lang-tabs"></div>
+    <div class="info-dot" id="info-dot" title="info">i</div>
+
+    <div class="slide-card">
+      <div class="panels" id="panels"></div>
+      <div class="caption" id="caption"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn-back" id="btn-back">← <span data-t="back"></span></button>
+      <button class="btn-next" id="btn-next"><span data-t="next"></span> →</button>
+    </div>
+    <div class="dots" id="dots"></div>
+  </div>
+</section>
+
+<!-- 4. YOZIB OLISH -->
+<section class="screen record" id="screen-record">
+  <div class="rec-top">
+    <span id="rec-step">1/4</span>
+    <span id="rec-time" class="rec-time">30<small>s</small></span>
+  </div>
+  <div class="rec-body">
+    <div class="ring" id="ring">
+      <video id="cam" playsinline autoplay muted></video>
+      <div class="overlay" id="overlay"></div>
+      <div class="hint-arrow" id="hint-arrow"></div>
+    </div>
+    <div class="pill" id="action-pill">…</div>
+    <div class="pill small" id="action-pill-2"></div>
+    <p class="err" id="cam-err" hidden></p>
+    <button class="btn-next wide" id="btn-retry" hidden data-t="retry"></button>
+  </div>
+</section>
+
+<!-- 5. YAKUN -->
+<section class="screen" id="screen-done">
+  <div class="card done-card">
+    <div class="tick">✓</div>
+    <h2 data-t="done"></h2>
+    <p class="muted" data-t="doneSub"></p>
+    <video id="playback" controls playsinline></video>
+    <button class="btn-next wide" id="btn-restart" data-t="restart"></button>
+  </div>
+</section>
+
+<script>
+// Barcha matnlar shu yerda. Yangi til qo'shish uchun shu obyektga kalit qo'shing.
+const LANGS = [
+  { code: 'en', label: 'English', short: 'EN' },
+  { code: 'pt', label: 'Português', short: 'PT' },
+  { code: 'es', label: 'Español', short: 'ES' },
+  { code: 'ru', label: 'Русский', short: 'RU' },
+];
+
+const T = {
+  en: {
+    chooseLanguage: 'Choose your language',
+    sessionExpires: 'Session expires in:',
+    profileProgress: 'Profile Progress',
+    approvedVideos: 'Get Approved Videos',
+    proceed: 'Proceed to Recording',
+    files: 'Files',
+    back: 'BACK',
+    next: 'NEXT',
+    start: 'START',
+    slides: [
+      { caption: ['Use a phone', ', not a laptop or a computer.'], icon: '📱' },
+      { caption: ['Wipe the phone camera', '. Blurry photos will not be accepted.'], icon: '📷' },
+      { caption: ['Hold the phone at eye level', ' and do not walk around the room.'], icon: '👁️' },
+      { caption: ['When it says Smile, smile with YOUR TEETH', '. This matters most.'], icon: '🙂', badge: 'MOST IMPORTANT' },
+    ],
+    actions: {
+      smile: 'Smile',
+      left: 'Look to the left',
+      right: 'Look to the right',
+      up: 'Look up',
+      blink: 'Blink your eyes',
+      close: 'Move closer',
+    },
+    getReady: 'Get ready…',
+    allowCamera: 'Allow camera access to continue',
+    cameraError: 'Could not access the camera',
+    retry: 'Try again',
+    done: 'Recording complete',
+    doneSub: 'Your video has been submitted for review.',
+    review: 'Review your recording',
+    restart: 'Start over',
+  },
+  pt: {
+    chooseLanguage: 'Escolha o seu idioma',
+    sessionExpires: 'A sessão expira em:',
+    profileProgress: 'Progresso do perfil',
+    approvedVideos: 'Vídeos aprovados',
+    proceed: 'Ir para a gravação',
+    files: 'Arquivos',
+    back: 'VOLTAR',
+    next: 'PRÓXIMO',
+    start: 'INICIAR',
+    slides: [
+      { caption: ['Use um celular', ', não um notebook ou computador.'], icon: '📱' },
+      { caption: ['Limpe a câmera do celular', '. Fotos borradas não serão aceitas.'], icon: '📷' },
+      { caption: ['Segure o celular na altura dos olhos', ' e não ande pelo ambiente.'], icon: '👁️' },
+      { caption: ['Quando aparecer Sorria, sorria MOSTRANDO OS DENTES', '. Isso é o mais importante.'], icon: '🙂', badge: 'MAIS IMPORTANTE' },
+    ],
+    actions: {
+      smile: 'Sorria',
+      left: 'Olhe para a esquerda',
+      right: 'Olhe para a direita',
+      up: 'Olhe para cima',
+      blink: 'Pisque os olhos',
+      close: 'Aproxime-se',
+    },
+    getReady: 'Prepare-se…',
+    allowCamera: 'Permita o acesso à câmera para continuar',
+    cameraError: 'Não foi possível acessar a câmera',
+    retry: 'Tentar novamente',
+    done: 'Gravação concluída',
+    doneSub: 'Seu vídeo foi enviado para análise.',
+    review: 'Revise sua gravação',
+    restart: 'Começar de novo',
+  },
+  es: {
+    chooseLanguage: 'Elige tu idioma',
+    sessionExpires: 'La sesión expira en:',
+    profileProgress: 'Progreso del perfil',
+    approvedVideos: 'Vídeos aprobados',
+    proceed: 'Ir a la grabación',
+    files: 'Archivos',
+    back: 'ATRÁS',
+    next: 'SIGUIENTE',
+    start: 'EMPEZAR',
+    slides: [
+      { caption: ['Usa un teléfono', ', no un portátil ni un ordenador.'], icon: '📱' },
+      { caption: ['Limpia la cámara del teléfono', '. No se aceptarán fotos borrosas.'], icon: '📷' },
+      { caption: ['Sostén el teléfono a la altura de los ojos', ' y no camines por la habitación.'], icon: '👁️' },
+      { caption: ['Cuando diga Sonríe, sonríe CON LOS DIENTES', '. Esto es lo más importante.'], icon: '🙂', badge: 'LO MÁS IMPORTANTE' },
+    ],
+    actions: {
+      smile: 'Sonríe',
+      left: 'Mira a la izquierda',
+      right: 'Mira a la derecha',
+      up: 'Mira hacia arriba',
+      blink: 'Parpadea',
+      close: 'Acércate',
+    },
+    getReady: 'Prepárate…',
+    allowCamera: 'Permite el acceso a la cámara para continuar',
+    cameraError: 'No se pudo acceder a la cámara',
+    retry: 'Reintentar',
+    done: 'Grabación completada',
+    doneSub: 'Tu vídeo se ha enviado para revisión.',
+    review: 'Revisa tu grabación',
+    restart: 'Empezar de nuevo',
+  },
+  ru: {
+    chooseLanguage: 'Выберите язык',
+    sessionExpires: 'Сессия истекает через:',
+    profileProgress: 'Прогресс профиля',
+    approvedVideos: 'Одобренные видео',
+    proceed: 'Перейти к записи',
+    files: 'Файлы',
+    back: 'НАЗАД',
+    next: 'ДАЛЕЕ',
+    start: 'НАЧАТЬ',
+    slides: [
+      { caption: ['Используйте телефон', ', а не ноутбук или компьютер.'], icon: '📱' },
+      { caption: ['Протрите камеру телефона', '. Размытые фото не принимаются.'], icon: '📷' },
+      { caption: ['Держите телефон на уровне глаз', ' и не ходите по комнате.'], icon: '👁️' },
+      { caption: ['Когда появится «Улыбнитесь», улыбайтесь С ЗУБАМИ', '. Это самое важное.'], icon: '🙂', badge: 'САМОЕ ВАЖНОЕ' },
+    ],
+    actions: {
+      smile: 'Улыбнитесь',
+      left: 'Посмотрите налево',
+      right: 'Посмотрите направо',
+      up: 'Посмотрите вверх',
+      blink: 'Моргните',
+      close: 'Придвиньтесь ближе',
+    },
+    getReady: 'Приготовьтесь…',
+    allowCamera: 'Разрешите доступ к камере, чтобы продолжить',
+    cameraError: 'Не удалось получить доступ к камере',
+    retry: 'Повторить',
+    done: 'Запись завершена',
+    doneSub: 'Ваше видео отправлено на проверку.',
+    review: 'Просмотрите запись',
+    restart: 'Начать заново',
+  },
+};
+
+
+
+/* ---------- sozlamalar ---------- */
+const CONFIG = {
+  sessionSeconds: 30 * 60,   // 2-ekrandagi sessiya taymeri
+  stepCount: 4,              // nechta harakat so'raladi
+  stepSeconds: 6,            // har bir harakatga necha soniya
+  recordVideo: true,         // MediaRecorder bilan yozib olish
+};
+
+const ACTIONS = [
+  { key: 'smile', emoji: '🙂', arrow: null },
+  { key: 'left',  emoji: null, arrow: '←' },
+  { key: 'right', emoji: null, arrow: '→' },
+  { key: 'up',    emoji: null, arrow: '↑' },
+  { key: 'blink', emoji: '😉', arrow: null },
+  { key: 'close', emoji: '🤏', arrow: null },
+];
+
+/* 3-ekrandagi slaydlar. img — assets/ dagi rasm, bo'lmasa emoji placeholder ko'rsatiladi. */
+const SLIDES = [
+  { panels: [
+      { mark: 'bad',  ph: '💻', img: 'assets/s1-laptop.jpg' },
+      { mark: 'bad',  ph: '🖥️', img: 'assets/s1-desktop.jpg' },
+      { mark: 'good', ph: '📱', img: 'assets/s1-phone.jpg' },
+  ]},
+  { panels: [
+      { mark: 'bad',  ph: '😵‍💫', img: 'assets/s2-blurry.jpg' },
+      { mark: 'none', ph: '🧽',  img: 'assets/s2-wipe.jpg' },
+      { mark: 'good', ph: '😊',  img: 'assets/s2-sharp.jpg' },
+  ]},
+  { panels: [
+      { mark: 'bad',  ph: '🙇', img: 'assets/s3-low.jpg' },
+      { mark: 'bad',  ph: '🙆', img: 'assets/s3-high.jpg' },
+      { mark: 'good', ph: '🧍', img: 'assets/s3-eye.jpg' },
+  ]},
+  { panels: [
+      { mark: 'bad',  ph: '😐', img: 'assets/s4-neutral.jpg' },
+      { mark: 'bad',  ph: '🙂', img: 'assets/s4-soft.jpg' },
+      { mark: 'good', ph: '😁', img: 'assets/s4-teeth.jpg' },
+  ]},
+];
+
+/* ---------- holat ---------- */
+const state = {
+  lang: localStorage.getItem('lang') || 'en',
+  slide: 0,
+  steps: [],
+  stepIndex: 0,
+  stream: null,
+  recorder: null,
+  chunks: [],
+  timers: [],
+};
+
+const $ = (s) => document.querySelector(s);
+const t = () => T[state.lang];
+
+function clearTimers() {
+  state.timers.forEach(clearInterval);
+  state.timers.forEach(clearTimeout);
+  state.timers = [];
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+  window.scrollTo(0, 0);
+}
+
+/* ---------- tarjima ---------- */
+function applyLang() {
+  document.documentElement.lang = state.lang;
+  localStorage.setItem('lang', state.lang);
+  document.querySelectorAll('[data-t]').forEach((el) => {
+    const v = t()[el.dataset.t];
+    if (typeof v === 'string') el.textContent = v;
+  });
+  document.querySelectorAll('#lang-tabs button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.code === state.lang));
+  if ($('#screen-guide').classList.contains('active')) renderSlide();
+}
+
+/* ---------- 1. til ---------- */
+function buildLangScreen() {
+  $('#lang-title').textContent = T.en.chooseLanguage;
+  const list = $('#lang-list');
+  list.innerHTML = '';
+  LANGS.forEach((l) => {
+    const b = document.createElement('button');
+    b.textContent = l.label;
+    b.onclick = () => { state.lang = l.code; applyLang(); startSession(); };
+    list.appendChild(b);
+  });
+
+  const tabs = $('#lang-tabs');
+  tabs.innerHTML = '';
+  LANGS.forEach((l) => {
+    const b = document.createElement('button');
+    b.textContent = l.short;
+    b.dataset.code = l.code;
+    b.onclick = () => { state.lang = l.code; applyLang(); };
+    tabs.appendChild(b);
+  });
+}
+
+/* ---------- 2. sessiya ---------- */
+function startSession() {
+  show('screen-session');
+  let left = CONFIG.sessionSeconds;
+  const paint = () => {
+    const m = String(Math.floor(left / 60)).padStart(2, '0');
+    const s = String(left % 60).padStart(2, '0');
+    $('#session-timer').textContent = `${m}:${s}`;
+  };
+  paint();
+  const id = setInterval(() => { left = Math.max(0, left - 1); paint(); if (!left) clearInterval(id); }, 1000);
+  state.timers.push(id);
+}
+
+/* ---------- 3. slaydlar ---------- */
+function renderSlide() {
+  const slide = SLIDES[state.slide];
+  const copy = t().slides[state.slide];
+
+  const panels = $('#panels');
+  panels.innerHTML = '';
+  slide.panels.forEach((p) => {
+    const d = document.createElement('div');
+    d.className = 'panel' + (p.mark === 'good' ? ' ok' : '');
+    if (p.mark !== 'bad' && p.mark !== 'good') d.style.borderColor = '#ccc';
+
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = p.img;
+    img.onerror = () => {                       // rasm yo'q bo'lsa — placeholder
+      const ph = document.createElement('div');
+      ph.className = 'ph';
+      ph.textContent = p.ph;
+      img.replaceWith(ph);
+    };
+    d.appendChild(img);
+
+    if (p.mark === 'bad' || p.mark === 'good') {
+      const m = document.createElement('div');
+      m.className = 'mark';
+      m.textContent = p.mark === 'good' ? '✔' : '✖';
+      d.appendChild(m);
+    }
+    panels.appendChild(d);
+  });
+
+  const cap = $('#caption');
+  cap.innerHTML = '';
+  const ic = document.createElement('div');
+  ic.className = 'cicon';
+  ic.textContent = copy.icon;
+  const txt = document.createElement('div');
+  if (copy.badge) {
+    const b = document.createElement('span');
+    b.className = 'badge';
+    b.textContent = copy.badge;
+    txt.appendChild(b);
+  }
+  const hl = document.createElement('span');
+  hl.className = 'hl';
+  hl.textContent = copy.caption[0];
+  txt.appendChild(hl);
+  txt.appendChild(document.createTextNode(copy.caption[1]));
+  cap.append(ic, txt);
+
+  const dots = $('#dots');
+  dots.innerHTML = '';
+  SLIDES.forEach((_, i) => {
+    const d = document.createElement('i');
+    if (i === state.slide) d.className = 'on';
+    dots.appendChild(d);
+  });
+
+  $('#btn-next').querySelector('[data-t]').textContent =
+    state.slide === SLIDES.length - 1 ? t().start : t().next;
+}
+
+function goGuide() {
+  state.slide = 0;
+  show('screen-guide');
+  applyLang();
+  renderSlide();
+}
+
+/* ---------- 4. yozib olish ---------- */
+function pickSteps() {
+  // "smile" doimo bor va birinchi — yo'riqnomada eng muhimi deb aytilgan
+  const smile = ACTIONS.find((a) => a.key === 'smile');
+  const pool = ACTIONS.filter((a) => a.key !== 'smile');
+  const out = [smile];
+  while (out.length < CONFIG.stepCount && pool.length) {
+    out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  return out;
+}
+
+async function startRecording() {
+  show('screen-record');
+  $('#cam-err').hidden = true;
+  $('#btn-retry').hidden = true;
+  $('#action-pill').textContent = t().getReady;
+  $('#action-pill-2').textContent = '';
+  $('#overlay').innerHTML = '';
+
+  try {
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } },
+      audio: false,
+    });
+  } catch (e) {
+    $('#cam-err').hidden = false;
+    $('#cam-err').textContent = `${t().cameraError} — ${e.name}. ${t().allowCamera}`;
+    $('#btn-retry').hidden = false;
+    $('#action-pill').textContent = '—';
+    return;
+  }
+
+  $('#cam').srcObject = state.stream;
+
+  if (CONFIG.recordVideo && 'MediaRecorder' in window) {
+    state.chunks = [];
+    try {
+      state.recorder = new MediaRecorder(state.stream);
+      state.recorder.ondataavailable = (e) => e.data.size && state.chunks.push(e.data);
+      state.recorder.start();
+    } catch { state.recorder = null; }
+  }
+
+  state.steps = pickSteps();
+  state.stepIndex = 0;
+  runStep();
+}
+
+function runStep() {
+  const total = CONFIG.stepCount * CONFIG.stepSeconds;
+  if (state.stepIndex >= state.steps.length) return finishRecording();
+
+  const act = state.steps[state.stepIndex];
+  const label = t().actions[act.key];
+
+  $('#rec-step').textContent = `${state.stepIndex + 1}/${CONFIG.stepCount}`;
+  $('#action-pill').innerHTML = act.emoji ? `${act.emoji}&nbsp; ${label}` : label;
+  $('#action-pill-2').textContent = act.emoji || '';
+  $('#ring').classList.remove('good');
+
+  const ov = $('#overlay');
+  ov.innerHTML = act.emoji
+    ? `<span>${act.emoji}</span><span class="lbl">${label}</span>`
+    : '';
+
+  const arrow = $('#hint-arrow');
+  if (act.arrow) {
+    arrow.textContent = act.arrow;
+    arrow.style.opacity = '1';
+    arrow.style.left = act.arrow === '→' ? '70%' : act.arrow === '←' ? '30%' : '50%';
+    arrow.style.top = act.arrow === '↑' ? '25%' : '50%';
+  } else {
+    arrow.style.opacity = '0';
+  }
+
+  let left = CONFIG.stepSeconds;
+  let overall = total - state.stepIndex * CONFIG.stepSeconds;
+  $('#rec-time').innerHTML = `${overall}<small>s</small>`;
+
+  const id = setInterval(() => {
+    left -= 1; overall -= 1;
+    $('#rec-time').innerHTML = `${Math.max(0, overall)}<small>s</small>`;
+    if (left <= 0) {
+      clearInterval(id);
+      $('#ring').classList.add('good');
+      setTimeout(() => { state.stepIndex += 1; runStep(); }, 450);
+    }
+  }, 1000);
+  state.timers.push(id);
+}
+
+function stopStream() {
+  if (state.stream) state.stream.getTracks().forEach((tr) => tr.stop());
+  state.stream = null;
+}
+
+function finishRecording() {
+  clearTimers();
+  const done = () => {
+    stopStream();
+    show('screen-done');
+    if (state.chunks.length) {
+      const blob = new Blob(state.chunks, { type: state.chunks[0].type || 'video/webm' });
+      $('#playback').src = URL.createObjectURL(blob);
+      $('#playback').hidden = false;
+      // Haqiqiy integratsiyada shu yerda backendga yuboriladi:
+      // const fd = new FormData(); fd.append('video', blob, 'liveness.webm');
+      // fd.append('actions', JSON.stringify(state.steps.map(s => s.key)));
+      // fetch('/api/liveness/submit', { method: 'POST', body: fd });
+    } else {
+      $('#playback').hidden = true;
+    }
+  };
+  if (state.recorder && state.recorder.state === 'recording') {
+    state.recorder.onstop = done;
+    state.recorder.stop();
+  } else done();
+}
+
+/* ---------- ulash ---------- */
+buildLangScreen();
+applyLang();
+
+$('#go-guide').onclick = goGuide;
+$('#session-close').onclick = () => { clearTimers(); show('screen-lang'); };
+$('#info-dot').onclick = () => alert(t().slides[state.slide].caption.join(''));
+
+$('#btn-back').onclick = () => {
+  if (state.slide === 0) return startSession();
+  state.slide -= 1; renderSlide();
+};
+$('#btn-next').onclick = () => {
+  if (state.slide === SLIDES.length - 1) return startRecording();
+  state.slide += 1; renderSlide();
+};
+$('#btn-retry').onclick = startRecording;
+$('#btn-restart').onclick = () => { clearTimers(); stopStream(); show('screen-lang'); };
+
+window.addEventListener('pagehide', stopStream);
+
+</script>
+</body>
+</html>
