@@ -2,20 +2,27 @@ import { LANGS, T } from './i18n.js';
 
 /* ---------- sozlamalar ---------- */
 const CONFIG = {
-  sessionSeconds: 30 * 60,   // 2-ekrandagi sessiya taymeri
-  stepCount: 4,              // nechta harakat so'raladi
-  stepSeconds: 6,            // har bir harakatga necha soniya
-  recordVideo: true,         // MediaRecorder bilan yozib olish
+  sessionSeconds: 30 * 60,  // 2-ekrandagi sessiya taymeri
+  rounds: 4,                // seriyadagi tekshiruvlar soni (1/4 … 4/4)
+  roundSeconds: 30,         // har bir tekshiruvga ajratilgan vaqt
+  promptsPerRound: 4,       // bir tekshiruvdagi harakatlar soni
+  promptSeconds: 4,         // har bir harakatga necha soniya
+  introSeconds: 2.5,        // "kameraga qarang" / "qimirlamang"
+  outroSeconds: 2.5,        // "yuzni kadrda ushlang"
+  recordVideo: true,
 };
 
-const ACTIONS = [
-  { key: 'smile',   emoji: '🙂', arrow: null, dir: null },
-  { key: 'camera',  emoji: null, arrow: null, dir: null },
-  { key: 'left',    emoji: null, arrow: '←',  dir: 'left' },
-  { key: 'right',   emoji: null, arrow: '→',  dir: 'right' },
-  { key: 'up',      emoji: null, arrow: '↑',  dir: 'up' },
-  { key: 'upLeft',  emoji: null, arrow: '↖',  dir: 'upleft' },
-  { key: 'upRight', emoji: null, arrow: '↗',  dir: 'upright' },
+// Harakatlar. angle — doira chetidagi ko'rsatkich burchagi (0° = tepa).
+const PROMPTS = [
+  { key: 'up',        arrow: '↑', angle: 0 },
+  { key: 'upRight',   arrow: '↗', angle: 45 },
+  { key: 'right',     arrow: '→', angle: 90 },
+  { key: 'downRight', arrow: '↘', angle: 135 },
+  { key: 'down',      arrow: '↓', angle: 180 },
+  { key: 'downLeft',  arrow: '↙', angle: 225 },
+  { key: 'left',      arrow: '←', angle: 270 },
+  { key: 'upLeft',    arrow: '↖', angle: 315 },
+  { key: 'smile',     emoji: '🙂', angle: null },
 ];
 
 /* 3-ekrandagi slaydlar.
@@ -62,8 +69,8 @@ const SLIDES = [
 const state = {
   lang: localStorage.getItem('lang') || 'en',
   slide: 0,
-  steps: [],
-  stepIndex: 0,
+  round: 0,
+  aborted: false,
   stream: null,
   recorder: null,
   chunks: [],
@@ -232,26 +239,48 @@ function goGuide() {
 }
 
 /* ---------- 4. yozib olish ---------- */
-function pickSteps() {
-  // 1-qadam doimo "Smile" — namunadagidek. Qolganlari qarash yo'nalishlari.
-  const smile = ACTIONS.find((a) => a.key === 'smile');
-  const looks = ACTIONS.filter((a) => a.key !== 'smile');
-  const out = [smile];
-  while (out.length < CONFIG.stepCount && looks.length) {
-    out.push(looks.splice(Math.floor(Math.random() * looks.length), 1)[0]);
+/* ---------- 4. yozib olish: 4 ta tekshiruv ketma-ket ---------- */
+
+// Bir tekshiruvning ssenariysi: kameraga qara -> qimirlama -> harakatlar -> yuzni ushla
+function buildRound() {
+  const pool = [...PROMPTS];
+  const picks = [];
+  while (picks.length < CONFIG.promptsPerRound && pool.length) {
+    picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
-  return out;
+  return [
+    { key: 'camera', seconds: CONFIG.introSeconds },
+    { key: 'hold',   seconds: CONFIG.introSeconds },
+    ...picks.map((p) => ({ ...p, seconds: CONFIG.promptSeconds })),
+    { key: 'keepFace', seconds: CONFIG.outroSeconds, processing: true },
+  ];
 }
 
-function renderSeriesDots() {
+function renderRoundDots() {
   const box = $('#series-dots');
   box.innerHTML = '';
-  for (let i = 0; i < CONFIG.stepCount; i++) {
+  for (let i = 0; i < CONFIG.rounds; i++) {
     const d = document.createElement('i');
-    if (i < state.stepIndex) d.className = 'done';
-    else if (i === state.stepIndex) d.className = 'on';
+    if (i < state.round) d.className = 'done';
+    else if (i === state.round) d.className = 'on';
     box.appendChild(d);
   }
+}
+
+// Ko'rsatkichni doira chetiga, so'ralgan yo'nalishga qo'yadi
+function placeBlob(angle) {
+  const blob = $('#blob');
+  if (angle === null || angle === undefined) { blob.className = 'blob'; return; }
+  const r = $('#ring').offsetWidth / 2 + 16;
+  blob.style.transform = `rotate(${angle}deg) translateY(-${r}px)`;
+  blob.className = 'blob show';
+}
+
+function wait(seconds) {
+  return new Promise((resolve) => {
+    const id = setTimeout(resolve, seconds * 1000);
+    state.timers.push(id);
+  });
 }
 
 function camFail(hint, code) {
@@ -271,11 +300,13 @@ async function startRecording() {
   $('#action-pill').textContent = t().getReady;
   $('#overlay').innerHTML = '';
   $('#blob').className = 'blob';
-  state.stepIndex = 0;
-  renderSeriesDots();
+  $('#spinner').hidden = true;
+  $('#stage')?.classList.remove('processing');
+  state.round = 0;
+  state.aborted = false;
+  renderRoundDots();
 
   // Kamera faqat xavfsiz manzilda ishlaydi: https:// yoki http://localhost.
-  // file:// da brauzer hatto so'ramaydi — darhol NotAllowedError beradi.
   const inFrame = window.self !== window.top;
   const policyBlocks =
     document.featurePolicy && typeof document.featurePolicy.allowsFeature === 'function'
@@ -298,7 +329,7 @@ async function startRecording() {
       e.name === 'NotAllowedError' || e.name === 'SecurityError' ? t().hintDenied :
       e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? t().hintNotFound :
       t().allowCamera;
-    return camFail(`${hint}`, e.name);
+    return camFail(hint, e.name);
   }
 
   $('#cam').srcObject = state.stream;
@@ -312,46 +343,62 @@ async function startRecording() {
     } catch { state.recorder = null; }
   }
 
-  state.steps = pickSteps();
-  state.stepIndex = 0;
-  runStep();
+  runSeries();
 }
 
-function runStep() {
-  const total = CONFIG.stepCount * CONFIG.stepSeconds;
-  if (state.stepIndex >= state.steps.length) return finishRecording();
+async function runSeries() {
+  for (state.round = 0; state.round < CONFIG.rounds; state.round++) {
+    if (state.aborted) return;
+    await runRound();
+  }
+  if (!state.aborted) finishRecording();
+}
 
-  const act = state.steps[state.stepIndex];
-  const label = t().actions[act.key];
+async function runRound() {
+  const script = buildRound();
+  const stage = $('#stage');
+  renderRoundDots();
+  $('#rec-step').innerHTML = `${state.round + 1}<small>/${CONFIG.rounds}</small>`;
 
-  $('#rec-step').innerHTML = `${state.stepIndex + 1}<small>/${CONFIG.stepCount}</small>`;
-  $('#action-pill').textContent = label;
-  renderSeriesDots();
-
-  // doira ichidagi ko'rsatkich: smile uchun emoji, qolganiga strelka
-  const ov = $('#overlay');
-  ov.innerHTML = act.arrow
-    ? `<span class="arrow">${act.arrow}</span>`
-    : act.emoji ? `<span class="emoji">${act.emoji}</span>` : '';
-
-  // yon tomondagi sariq ko'rsatkich
-  const blob = $('#blob');
-  blob.className = 'blob' + (act.dir ? ` show ${act.dir}` : '');
-
-  let left = CONFIG.stepSeconds;
-  let overall = total - state.stepIndex * CONFIG.stepSeconds;
-  $('#rec-time').innerHTML = `${overall}<small>s</small>`;
-
-  const id = setInterval(() => {
-    left -= 1; overall -= 1;
-    $('#rec-time').innerHTML = `${Math.max(0, overall)}<small>s</small>`;
-    if (left <= 0) {
-      clearInterval(id);
-      if (act.dir) blob.classList.add('done');   // sariq -> yashil
-      setTimeout(() => { state.stepIndex += 1; runStep(); }, 600);
-    }
+  // tekshiruvning o'z taymeri
+  let left = CONFIG.roundSeconds;
+  $('#rec-time').innerHTML = `${left}<small>s</small>`;
+  const tick = setInterval(() => {
+    left = Math.max(0, left - 1);
+    $('#rec-time').innerHTML = `${left}<small>s</small>`;
   }, 1000);
-  state.timers.push(id);
+  state.timers.push(tick);
+
+  for (const step of script) {
+    if (state.aborted) { clearInterval(tick); return; }
+
+    $('#action-pill').textContent = t().actions[step.key];
+    stage.classList.toggle('processing', !!step.processing);
+    $('#spinner').hidden = !step.processing;
+
+    const ov = $('#overlay');
+    if (step.emoji) {
+      ov.innerHTML = `<span class="emoji">${step.emoji}</span>` +
+                     `<span class="smile-label">${t().actions.smile}</span>`;
+    } else if (step.arrow) {
+      ov.innerHTML = `<span class="arrow">${step.arrow}</span>`;
+    } else {
+      ov.innerHTML = '';
+    }
+
+    placeBlob(step.angle);
+    await wait(step.seconds);
+    if (state.aborted) { clearInterval(tick); return; }
+
+    if (step.angle !== null && step.angle !== undefined) {
+      $('#blob').classList.add('done');   // sariq -> yashil
+      await wait(0.5);
+    }
+  }
+
+  clearInterval(tick);
+  $('#spinner').hidden = true;
+  stage.classList.remove('processing');
 }
 
 function stopStream() {
@@ -370,7 +417,6 @@ function finishRecording() {
       $('#playback').hidden = false;
       // Haqiqiy integratsiyada shu yerda backendga yuboriladi:
       // const fd = new FormData(); fd.append('video', blob, 'liveness.webm');
-      // fd.append('actions', JSON.stringify(state.steps.map(s => s.key)));
       // fetch('/api/liveness/submit', { method: 'POST', body: fd });
     } else {
       $('#playback').hidden = true;
@@ -387,7 +433,7 @@ buildLangScreen();
 applyLang();
 
 $('#go-guide').onclick = goGuide;
-$('#session-close').onclick = () => { clearTimers(); show('screen-lang'); };
+$('#session-close').onclick = () => { state.aborted = true; clearTimers(); show('screen-lang'); };
 $('#info-dot').onclick = () => alert(t().slides[state.slide].caption.join(''));
 
 $('#btn-back').onclick = () => {
@@ -399,7 +445,7 @@ $('#btn-next').onclick = () => {
   state.slide += 1; renderSlide();
 };
 $('#btn-retry').onclick = startRecording;
-$('#back-instr').onclick = () => { clearTimers(); stopStream(); show('screen-guide'); renderSlide(); };
-$('#btn-restart').onclick = () => { clearTimers(); stopStream(); show('screen-lang'); };
+$('#back-instr').onclick = () => { state.aborted = true; clearTimers(); stopStream(); show('screen-guide'); renderSlide(); };
+$('#btn-restart').onclick = () => { state.aborted = true; clearTimers(); stopStream(); show('screen-lang'); };
 
 window.addEventListener('pagehide', stopStream);
