@@ -9,12 +9,13 @@ const CONFIG = {
 };
 
 const ACTIONS = [
-  { key: 'smile', emoji: '🙂', arrow: null },
-  { key: 'left',  emoji: null, arrow: '←' },
-  { key: 'right', emoji: null, arrow: '→' },
-  { key: 'up',    emoji: null, arrow: '↑' },
-  { key: 'blink', emoji: '😉', arrow: null },
-  { key: 'close', emoji: '🤏', arrow: null },
+  { key: 'smile',   emoji: '🙂', arrow: null, dir: null },
+  { key: 'camera',  emoji: null, arrow: null, dir: null },
+  { key: 'left',    emoji: null, arrow: '←',  dir: 'left' },
+  { key: 'right',   emoji: null, arrow: '→',  dir: 'right' },
+  { key: 'up',      emoji: null, arrow: '↑',  dir: 'up' },
+  { key: 'upLeft',  emoji: null, arrow: '↖',  dir: 'upleft' },
+  { key: 'upRight', emoji: null, arrow: '↗',  dir: 'upright' },
 ];
 
 /* 3-ekrandagi slaydlar.
@@ -232,14 +233,25 @@ function goGuide() {
 
 /* ---------- 4. yozib olish ---------- */
 function pickSteps() {
-  // "smile" doimo bor va birinchi — yo'riqnomada eng muhimi deb aytilgan
+  // 1-qadam doimo "Smile" — namunadagidek. Qolganlari qarash yo'nalishlari.
   const smile = ACTIONS.find((a) => a.key === 'smile');
-  const pool = ACTIONS.filter((a) => a.key !== 'smile');
+  const looks = ACTIONS.filter((a) => a.key !== 'smile');
   const out = [smile];
-  while (out.length < CONFIG.stepCount && pool.length) {
-    out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  while (out.length < CONFIG.stepCount && looks.length) {
+    out.push(looks.splice(Math.floor(Math.random() * looks.length), 1)[0]);
   }
   return out;
+}
+
+function renderSeriesDots() {
+  const box = $('#series-dots');
+  box.innerHTML = '';
+  for (let i = 0; i < CONFIG.stepCount; i++) {
+    const d = document.createElement('i');
+    if (i < state.stepIndex) d.className = 'done';
+    else if (i === state.stepIndex) d.className = 'on';
+    box.appendChild(d);
+  }
 }
 
 async function startRecording() {
@@ -247,8 +259,10 @@ async function startRecording() {
   $('#cam-err').hidden = true;
   $('#btn-retry').hidden = true;
   $('#action-pill').textContent = t().getReady;
-  $('#action-pill-2').textContent = '';
   $('#overlay').innerHTML = '';
+  $('#blob').className = 'blob';
+  state.stepIndex = 0;
+  renderSeriesDots();
 
   try {
     state.stream = await navigator.mediaDevices.getUserMedia({
@@ -286,25 +300,19 @@ function runStep() {
   const act = state.steps[state.stepIndex];
   const label = t().actions[act.key];
 
-  $('#rec-step').textContent = `${state.stepIndex + 1}/${CONFIG.stepCount}`;
-  $('#action-pill').innerHTML = act.emoji ? `${act.emoji}&nbsp; ${label}` : label;
-  $('#action-pill-2').textContent = act.emoji || '';
-  $('#ring').classList.remove('good');
+  $('#rec-step').innerHTML = `${state.stepIndex + 1}<small>/${CONFIG.stepCount}</small>`;
+  $('#action-pill').textContent = label;
+  renderSeriesDots();
 
+  // doira ichidagi ko'rsatkich: smile uchun emoji, qolganiga strelka
   const ov = $('#overlay');
-  ov.innerHTML = act.emoji
-    ? `<span>${act.emoji}</span><span class="lbl">${label}</span>`
-    : '';
+  ov.innerHTML = act.arrow
+    ? `<span class="arrow">${act.arrow}</span>`
+    : act.emoji ? `<span class="emoji">${act.emoji}</span>` : '';
 
-  const arrow = $('#hint-arrow');
-  if (act.arrow) {
-    arrow.textContent = act.arrow;
-    arrow.style.opacity = '1';
-    arrow.style.left = act.arrow === '→' ? '70%' : act.arrow === '←' ? '30%' : '50%';
-    arrow.style.top = act.arrow === '↑' ? '25%' : '50%';
-  } else {
-    arrow.style.opacity = '0';
-  }
+  // yon tomondagi sariq ko'rsatkich
+  const blob = $('#blob');
+  blob.className = 'blob' + (act.dir ? ` show ${act.dir}` : '');
 
   let left = CONFIG.stepSeconds;
   let overall = total - state.stepIndex * CONFIG.stepSeconds;
@@ -315,8 +323,8 @@ function runStep() {
     $('#rec-time').innerHTML = `${Math.max(0, overall)}<small>s</small>`;
     if (left <= 0) {
       clearInterval(id);
-      $('#ring').classList.add('good');
-      setTimeout(() => { state.stepIndex += 1; runStep(); }, 450);
+      if (act.dir) blob.classList.add('done');   // sariq -> yashil
+      setTimeout(() => { state.stepIndex += 1; runStep(); }, 600);
     }
   }, 1000);
   state.timers.push(id);
@@ -367,6 +375,7 @@ $('#btn-next').onclick = () => {
   state.slide += 1; renderSlide();
 };
 $('#btn-retry').onclick = startRecording;
+$('#back-instr').onclick = () => { clearTimers(); stopStream(); show('screen-guide'); renderSlide(); };
 $('#btn-restart').onclick = () => { clearTimers(); stopStream(); show('screen-lang'); };
 
 window.addEventListener('pagehide', stopStream);

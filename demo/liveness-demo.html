@@ -117,38 +117,47 @@ hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
 .dots i.on{background:var(--orange)}
 
 /* --- 4. yozish --- */
-.screen.record{background:#fff;color:#111;padding:0;flex-direction:column;justify-content:flex-start}
-.rec-top{
-  width:100%;background:#000;color:#fff;display:flex;justify-content:center;gap:28px;align-items:baseline;
-  padding:14px 16px;font-size:20px;
+.screen.record{background:#f2f0ee;color:#111;padding:0;flex-direction:column;justify-content:flex-start;position:relative}
+.rec-top{width:100%;background:#000;color:#fff;padding:10px 16px 12px;text-align:center}
+.series{font-size:12px;letter-spacing:1.4px;color:#cfcfcf;text-transform:uppercase}
+.series-dots{display:flex;gap:7px;justify-content:center;margin:7px 0}
+.series-dots i{width:8px;height:8px;border-radius:50%;background:#555;transition:background .2s}
+.series-dots i.on{background:#fff}
+.series-dots i.done{background:#35d16a}
+.counters{display:flex;gap:10px;justify-content:center;align-items:baseline}
+.counters #rec-step{font-size:20px}
+.counters small{font-size:13px;color:#aaa}
+.rec-time{color:#4f8cff;font-size:26px}
+.rec-time small{font-size:13px;color:#4f8cff}
+.rec-body{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:22px;padding:34px 16px}
+
+.stage{position:relative;display:grid;place-items:center;width:min(86vw,360px);aspect-ratio:1}
+.ring{position:relative;width:min(74vw,310px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid #6f6f6f;background:#ddd}
+.ring video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.overlay .arrow{font-size:46px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.55);line-height:1}
+.overlay .emoji{font-size:92px;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+
+/* yon tomondagi ko'rsatkich: sariq -> yashil */
+.blob{
+  position:absolute;width:46px;height:120px;border-radius:40px;background:#f5d33c;
+  opacity:0;transition:opacity .2s,background .3s;
 }
-.rec-time{color:#7aa7ff;font-size:26px}
-.rec-time small{font-size:13px}
-.rec-body{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 16px}
-.ring{
-  position:relative;width:min(78vw,320px);aspect-ratio:1;border-radius:50%;overflow:hidden;
-  border:4px solid #555;background:#ddd;
-}
-.ring.good{border-color:var(--green)}
-.ring video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:blur(2px)}
-.overlay{
-  position:absolute;inset:0;display:grid;place-items:center;font-size:84px;
-  text-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none;
-}
-.overlay .lbl{
-  position:absolute;top:58%;left:0;right:0;text-align:center;color:#ffd84d;font-size:34px;
-  -webkit-text-stroke:2px #5a3b00;
-}
-.hint-arrow{
-  position:absolute;top:50%;transform:translateY(-50%);width:0;height:0;font-size:40px;color:var(--red);
-  transition:opacity .2s;opacity:0;display:grid;place-items:center;
-}
-.pill{
-  background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.14);
-  padding:18px 24px;font-size:24px;min-width:min(70vw,300px);text-align:center;
-}
-.pill.small{font-size:30px;min-height:64px;display:grid;place-items:center}
+.blob.show{opacity:1}
+.blob.done{background:#2fc45c}
+.blob.left {left:0;   top:50%;transform:translate(-30%,-50%)}
+.blob.right{right:0;  top:50%;transform:translate(30%,-50%)}
+.blob.up   {top:0;    left:50%;transform:translate(-50%,-30%) rotate(90deg)}
+.blob.upleft {top:6%; left:8%; transform:translate(-30%,-30%) rotate(45deg)}
+.blob.upright{top:6%; right:8%;transform:translate(30%,-30%) rotate(-45deg)}
+
+.pill{background:#fff;border-radius:12px;box-shadow:0 3px 14px rgba(0,0,0,.12);
+  padding:16px 26px;font-size:21px;min-width:min(66vw,290px);text-align:center;color:#111}
 .err{color:var(--red);text-align:center;max-width:320px}
+.back-instr{
+  position:absolute;left:0;bottom:16px;background:#1d1d1d;color:#fff;border:0;
+  border-radius:0 10px 10px 0;padding:12px 18px;font:inherit;font-size:14px;cursor:pointer;
+}
 
 /* --- 5. yakun --- */
 .done-card{max-width:520px;text-align:center}
@@ -226,20 +235,26 @@ hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
 <!-- 4. YOZIB OLISH -->
 <section class="screen record" id="screen-record">
   <div class="rec-top">
-    <span id="rec-step">1/4</span>
-    <span id="rec-time" class="rec-time">30<small>s</small></span>
+    <div class="series" data-t="seriesTitle"></div>
+    <div class="series-dots" id="series-dots"></div>
+    <div class="counters">
+      <span id="rec-step">1<small>/4</small></span>
+      <span id="rec-time" class="rec-time">30<small>s</small></span>
+    </div>
   </div>
   <div class="rec-body">
-    <div class="ring" id="ring">
-      <video id="cam" playsinline autoplay muted></video>
-      <div class="overlay" id="overlay"></div>
-      <div class="hint-arrow" id="hint-arrow"></div>
+    <div class="stage">
+      <div class="blob" id="blob"></div>
+      <div class="ring" id="ring">
+        <video id="cam" playsinline autoplay muted></video>
+        <div class="overlay" id="overlay"></div>
+      </div>
     </div>
     <div class="pill" id="action-pill">…</div>
-    <div class="pill small" id="action-pill-2"></div>
     <p class="err" id="cam-err" hidden></p>
     <button class="btn-next wide" id="btn-retry" hidden data-t="retry"></button>
   </div>
+  <button class="back-instr" id="back-instr">← <span data-t="backToInstructions"></span></button>
 </section>
 
 <!-- 5. YAKUN -->
@@ -280,13 +295,18 @@ const T = {
       { caption: ['When it says Smile, smile with YOUR TEETH', '. This matters most.'], icon: '🙂', badge: 'MOST IMPORTANT' },
     ],
     actions: {
+      camera: 'Look at the camera',
       smile: 'Smile',
       left: 'Look to the left',
       right: 'Look to the right',
       up: 'Look up',
+      upLeft: 'Look up and to the left',
+      upRight: 'Look up and to the right',
       blink: 'Blink your eyes',
       close: 'Move closer',
     },
+    seriesTitle: 'Series of 4 checks',
+    backToInstructions: 'Back to instructions',
     getReady: 'Get ready…',
     allowCamera: 'Allow camera access to continue',
     cameraError: 'Could not access the camera',
@@ -313,13 +333,18 @@ const T = {
       { caption: ['Quando aparecer Sorria, sorria MOSTRANDO OS DENTES', '. Isso é o mais importante.'], icon: '🙂', badge: 'MAIS IMPORTANTE' },
     ],
     actions: {
+      camera: 'Olhe para a câmera',
       smile: 'Sorria',
       left: 'Olhe para a esquerda',
       right: 'Olhe para a direita',
       up: 'Olhe para cima',
+      upLeft: 'Olhe para cima e para a esquerda',
+      upRight: 'Olhe para cima e para a direita',
       blink: 'Pisque os olhos',
       close: 'Aproxime-se',
     },
+    seriesTitle: 'Série de 4 verificações',
+    backToInstructions: 'Voltar às instruções',
     getReady: 'Prepare-se…',
     allowCamera: 'Permita o acesso à câmera para continuar',
     cameraError: 'Não foi possível acessar a câmera',
@@ -346,13 +371,18 @@ const T = {
       { caption: ['Cuando diga Sonríe, sonríe CON LOS DIENTES', '. Esto es lo más importante.'], icon: '🙂', badge: 'LO MÁS IMPORTANTE' },
     ],
     actions: {
+      camera: 'Mira a la cámara',
       smile: 'Sonríe',
       left: 'Mira a la izquierda',
       right: 'Mira a la derecha',
       up: 'Mira hacia arriba',
+      upLeft: 'Mira hacia arriba y a la izquierda',
+      upRight: 'Mira hacia arriba y a la derecha',
       blink: 'Parpadea',
       close: 'Acércate',
     },
+    seriesTitle: 'Serie de 4 comprobaciones',
+    backToInstructions: 'Volver a las instrucciones',
     getReady: 'Prepárate…',
     allowCamera: 'Permite el acceso a la cámara para continuar',
     cameraError: 'No se pudo acceder a la cámara',
@@ -379,13 +409,18 @@ const T = {
       { caption: ['Когда появится «Улыбнитесь», улыбайтесь С ЗУБАМИ', '. Это самое важное.'], icon: '🙂', badge: 'САМОЕ ВАЖНОЕ' },
     ],
     actions: {
+      camera: 'Смотрите в камеру',
       smile: 'Улыбнитесь',
       left: 'Посмотрите налево',
       right: 'Посмотрите направо',
       up: 'Посмотрите вверх',
+      upLeft: 'Посмотрите вверх и влево',
+      upRight: 'Посмотрите вверх и вправо',
       blink: 'Моргните',
       close: 'Придвиньтесь ближе',
     },
+    seriesTitle: 'Серия из 4 проверок',
+    backToInstructions: 'Назад к инструкциям',
     getReady: 'Приготовьтесь…',
     allowCamera: 'Разрешите доступ к камере, чтобы продолжить',
     cameraError: 'Не удалось получить доступ к камере',
@@ -408,12 +443,13 @@ const CONFIG = {
 };
 
 const ACTIONS = [
-  { key: 'smile', emoji: '🙂', arrow: null },
-  { key: 'left',  emoji: null, arrow: '←' },
-  { key: 'right', emoji: null, arrow: '→' },
-  { key: 'up',    emoji: null, arrow: '↑' },
-  { key: 'blink', emoji: '😉', arrow: null },
-  { key: 'close', emoji: '🤏', arrow: null },
+  { key: 'smile',   emoji: '🙂', arrow: null, dir: null },
+  { key: 'camera',  emoji: null, arrow: null, dir: null },
+  { key: 'left',    emoji: null, arrow: '←',  dir: 'left' },
+  { key: 'right',   emoji: null, arrow: '→',  dir: 'right' },
+  { key: 'up',      emoji: null, arrow: '↑',  dir: 'up' },
+  { key: 'upLeft',  emoji: null, arrow: '↖',  dir: 'upleft' },
+  { key: 'upRight', emoji: null, arrow: '↗',  dir: 'upright' },
 ];
 
 /* 3-ekrandagi slaydlar.
@@ -631,14 +667,25 @@ function goGuide() {
 
 /* ---------- 4. yozib olish ---------- */
 function pickSteps() {
-  // "smile" doimo bor va birinchi — yo'riqnomada eng muhimi deb aytilgan
+  // 1-qadam doimo "Smile" — namunadagidek. Qolganlari qarash yo'nalishlari.
   const smile = ACTIONS.find((a) => a.key === 'smile');
-  const pool = ACTIONS.filter((a) => a.key !== 'smile');
+  const looks = ACTIONS.filter((a) => a.key !== 'smile');
   const out = [smile];
-  while (out.length < CONFIG.stepCount && pool.length) {
-    out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  while (out.length < CONFIG.stepCount && looks.length) {
+    out.push(looks.splice(Math.floor(Math.random() * looks.length), 1)[0]);
   }
   return out;
+}
+
+function renderSeriesDots() {
+  const box = $('#series-dots');
+  box.innerHTML = '';
+  for (let i = 0; i < CONFIG.stepCount; i++) {
+    const d = document.createElement('i');
+    if (i < state.stepIndex) d.className = 'done';
+    else if (i === state.stepIndex) d.className = 'on';
+    box.appendChild(d);
+  }
 }
 
 async function startRecording() {
@@ -646,8 +693,10 @@ async function startRecording() {
   $('#cam-err').hidden = true;
   $('#btn-retry').hidden = true;
   $('#action-pill').textContent = t().getReady;
-  $('#action-pill-2').textContent = '';
   $('#overlay').innerHTML = '';
+  $('#blob').className = 'blob';
+  state.stepIndex = 0;
+  renderSeriesDots();
 
   try {
     state.stream = await navigator.mediaDevices.getUserMedia({
@@ -685,25 +734,19 @@ function runStep() {
   const act = state.steps[state.stepIndex];
   const label = t().actions[act.key];
 
-  $('#rec-step').textContent = `${state.stepIndex + 1}/${CONFIG.stepCount}`;
-  $('#action-pill').innerHTML = act.emoji ? `${act.emoji}&nbsp; ${label}` : label;
-  $('#action-pill-2').textContent = act.emoji || '';
-  $('#ring').classList.remove('good');
+  $('#rec-step').innerHTML = `${state.stepIndex + 1}<small>/${CONFIG.stepCount}</small>`;
+  $('#action-pill').textContent = label;
+  renderSeriesDots();
 
+  // doira ichidagi ko'rsatkich: smile uchun emoji, qolganiga strelka
   const ov = $('#overlay');
-  ov.innerHTML = act.emoji
-    ? `<span>${act.emoji}</span><span class="lbl">${label}</span>`
-    : '';
+  ov.innerHTML = act.arrow
+    ? `<span class="arrow">${act.arrow}</span>`
+    : act.emoji ? `<span class="emoji">${act.emoji}</span>` : '';
 
-  const arrow = $('#hint-arrow');
-  if (act.arrow) {
-    arrow.textContent = act.arrow;
-    arrow.style.opacity = '1';
-    arrow.style.left = act.arrow === '→' ? '70%' : act.arrow === '←' ? '30%' : '50%';
-    arrow.style.top = act.arrow === '↑' ? '25%' : '50%';
-  } else {
-    arrow.style.opacity = '0';
-  }
+  // yon tomondagi sariq ko'rsatkich
+  const blob = $('#blob');
+  blob.className = 'blob' + (act.dir ? ` show ${act.dir}` : '');
 
   let left = CONFIG.stepSeconds;
   let overall = total - state.stepIndex * CONFIG.stepSeconds;
@@ -714,8 +757,8 @@ function runStep() {
     $('#rec-time').innerHTML = `${Math.max(0, overall)}<small>s</small>`;
     if (left <= 0) {
       clearInterval(id);
-      $('#ring').classList.add('good');
-      setTimeout(() => { state.stepIndex += 1; runStep(); }, 450);
+      if (act.dir) blob.classList.add('done');   // sariq -> yashil
+      setTimeout(() => { state.stepIndex += 1; runStep(); }, 600);
     }
   }, 1000);
   state.timers.push(id);
@@ -766,6 +809,7 @@ $('#btn-next').onclick = () => {
   state.slide += 1; renderSlide();
 };
 $('#btn-retry').onclick = startRecording;
+$('#back-instr').onclick = () => { clearTimers(); stopStream(); show('screen-guide'); renderSlide(); };
 $('#btn-restart').onclick = () => { clearTimers(); stopStream(); show('screen-lang'); };
 
 window.addEventListener('pagehide', stopStream);

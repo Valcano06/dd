@@ -64,20 +64,26 @@
 <!-- 4. YOZIB OLISH -->
 <section class="screen record" id="screen-record">
   <div class="rec-top">
-    <span id="rec-step">1/4</span>
-    <span id="rec-time" class="rec-time">30<small>s</small></span>
+    <div class="series" data-t="seriesTitle"></div>
+    <div class="series-dots" id="series-dots"></div>
+    <div class="counters">
+      <span id="rec-step">1<small>/4</small></span>
+      <span id="rec-time" class="rec-time">30<small>s</small></span>
+    </div>
   </div>
   <div class="rec-body">
-    <div class="ring" id="ring">
-      <video id="cam" playsinline autoplay muted></video>
-      <div class="overlay" id="overlay"></div>
-      <div class="hint-arrow" id="hint-arrow"></div>
+    <div class="stage">
+      <div class="blob" id="blob"></div>
+      <div class="ring" id="ring">
+        <video id="cam" playsinline autoplay muted></video>
+        <div class="overlay" id="overlay"></div>
+      </div>
     </div>
     <div class="pill" id="action-pill">…</div>
-    <div class="pill small" id="action-pill-2"></div>
     <p class="err" id="cam-err" hidden></p>
     <button class="btn-next wide" id="btn-retry" hidden data-t="retry"></button>
   </div>
+  <button class="back-instr" id="back-instr">← <span data-t="backToInstructions"></span></button>
 </section>
 
 <!-- 5. YAKUN -->
