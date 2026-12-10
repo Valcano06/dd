@@ -154,3 +154,7 @@ hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
   .panel .ph,.panel img{min-height:130px}
   .screen{padding:16px 10px}
 }
+
+/* bitta keng slayd rasmi (composite) */
+.panels.one{display:block;padding:0}
+.panels img.composite{width:100%;display:block}

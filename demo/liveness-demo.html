@@ -163,6 +163,10 @@ hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
   .screen{padding:16px 10px}
 }
 
+/* bitta keng slayd rasmi (composite) */
+.panels.one{display:block;padding:0}
+.panels img.composite{width:100%;display:block}
+
 </style>
 </head>
 <body>
@@ -412,28 +416,44 @@ const ACTIONS = [
   { key: 'close', emoji: '🤏', arrow: null },
 ];
 
-/* 3-ekrandagi slaydlar. img — assets/ dagi rasm, bo'lmasa emoji placeholder ko'rsatiladi. */
+/* 3-ekrandagi slaydlar.
+   Ikki xil formatni qo'llab-quvvatlaydi:
+   1) composite — bitta keng rasm (3 panel ichiga qotirilgan, ❌❌✅ bilan)
+   2) panels    — 3 ta alohida rasm, ramka va belgilarni kod chizadi
+   Rasm topilmasa, emoji placeholder ko'rsatiladi. */
 const SLIDES = [
-  { panels: [
+  {
+    composite: 'assets/slide1.jpg',
+    panels: [
       { mark: 'bad',  ph: '💻', img: 'assets/s1-laptop.jpg' },
       { mark: 'bad',  ph: '🖥️', img: 'assets/s1-desktop.jpg' },
       { mark: 'good', ph: '📱', img: 'assets/s1-phone.jpg' },
-  ]},
-  { panels: [
+    ],
+  },
+  {
+    composite: 'assets/slide2.jpg',
+    panels: [
       { mark: 'bad',  ph: '😵‍💫', img: 'assets/s2-blurry.jpg' },
       { mark: 'none', ph: '🧽',  img: 'assets/s2-wipe.jpg' },
       { mark: 'good', ph: '😊',  img: 'assets/s2-sharp.jpg' },
-  ]},
-  { panels: [
+    ],
+  },
+  {
+    composite: 'assets/slide3.jpg',
+    panels: [
       { mark: 'bad',  ph: '🙇', img: 'assets/s3-low.jpg' },
       { mark: 'bad',  ph: '🙆', img: 'assets/s3-high.jpg' },
       { mark: 'good', ph: '🧍', img: 'assets/s3-eye.jpg' },
-  ]},
-  { panels: [
+    ],
+  },
+  {
+    composite: 'assets/slide4.jpg',
+    panels: [
       { mark: 'bad',  ph: '😐', img: 'assets/s4-neutral.jpg' },
       { mark: 'bad',  ph: '🙂', img: 'assets/s4-soft.jpg' },
       { mark: 'good', ph: '😁', img: 'assets/s4-teeth.jpg' },
-  ]},
+    ],
+  },
 ];
 
 /* ---------- holat ---------- */
@@ -519,6 +539,28 @@ function renderSlide() {
 
   const panels = $('#panels');
   panels.innerHTML = '';
+
+  // 1-variant: bitta keng rasm. Yuklansa — shu ishlatiladi, bo'lmasa 3 panelga qaytadi.
+  if (slide.composite) {
+    const whole = document.createElement('img');
+    whole.className = 'composite';
+    whole.alt = '';
+    whole.src = slide.composite;
+    whole.onerror = () => { whole.remove(); renderPanels(slide); };
+    panels.classList.add('one');
+    panels.appendChild(whole);
+  } else {
+    renderPanels(slide);
+  }
+
+  renderCaption(copy);
+  renderDots();
+}
+
+function renderPanels(slide) {
+  const panels = $('#panels');
+  panels.classList.remove('one');
+  panels.innerHTML = '';
   slide.panels.forEach((p) => {
     const d = document.createElement('div');
     d.className = 'panel' + (p.mark === 'good' ? ' ok' : '');
@@ -543,7 +585,9 @@ function renderSlide() {
     }
     panels.appendChild(d);
   });
+}
 
+function renderCaption(copy) {
   const cap = $('#caption');
   cap.innerHTML = '';
   const ic = document.createElement('div');
@@ -563,6 +607,9 @@ function renderSlide() {
   txt.appendChild(document.createTextNode(copy.caption[1]));
   cap.append(ic, txt);
 
+}
+
+function renderDots() {
   const dots = $('#dots');
   dots.innerHTML = '';
   SLIDES.forEach((_, i) => {
