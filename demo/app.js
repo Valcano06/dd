@@ -1,4 +1,5 @@
 import { LANGS, T } from './i18n.js';
+import { loadDetector, readFrame, matches, setBaseline, THRESHOLDS } from './detect.js';
 
 /* ---------- sozlamalar ---------- */
 const CONFIG = {
@@ -10,6 +11,8 @@ const CONFIG = {
   introSeconds: 2.5,        // "kameraga qarang" / "qimirlamang"
   outroSeconds: 2.5,        // "yuzni kadrda ushlang"
   recordVideo: true,
+  detection: true,          // MediaPipe bilan haqiqiy tekshirish
+  roundAttempts: 2,         // bir tekshiruvni necha marta qayta urinish mumkin
 };
 
 // Harakatlar. angle — doira chetidagi ko'rsatkich burchagi (0° = tepa).
@@ -71,6 +74,8 @@ const state = {
   slide: 0,
   round: 0,
   aborted: false,
+  detector: false,
+  raf: 0,
   stream: null,
   recorder: null,
   chunks: [],
@@ -81,6 +86,7 @@ const $ = (s) => document.querySelector(s);
 const t = () => T[state.lang];
 
 function clearTimers() {
+  cancelAnimationFrame(state.raf);
   state.timers.forEach(clearInterval);
   state.timers.forEach(clearTimeout);
   state.timers = [];
@@ -283,6 +289,15 @@ function wait(seconds) {
   });
 }
 
+function failScreen(hint) {
+  const box = $('#cam-err');
+  box.hidden = false;
+  box.innerHTML = `<b>${t().checksFailed}</b><br>${hint}`;
+  $('#btn-retry').hidden = false;
+  $('#action-pill').textContent = '—';
+  cleanupRound();
+}
+
 function camFail(hint, code) {
   const box = $('#cam-err');
   box.hidden = false;
@@ -343,25 +358,139 @@ async function startRecording() {
     } catch { state.recorder = null; }
   }
 
+  // Modelni yuklash — progress haqiqiy yuklab olishni ko'rsatadi
+  state.detector = false;
+  if (CONFIG.detection) {
+    $('#loader').hidden = false;
+    $('#stage').style.visibility = 'hidden';
+    $('#loader-text').textContent = t().loadingModel;
+    try {
+      await loadDetector((p) => {
+        $('#loader-fill').style.width = `${Math.round(p * 100)}%`;
+        $('#loader-pct').textContent = `${Math.round(p * 100)}%`;
+      });
+      state.detector = true;
+    } catch (e) {
+      console.warn('detector:', e);
+      $('#note').hidden = false;
+      $('#note').textContent = t().detectorFallback;
+    }
+    $('#loader').hidden = true;
+    $('#stage').style.visibility = '';
+  }
+
+  if (state.aborted) return;
+
+  if (state.detector) {
+    $('#action-pill').textContent = t().calibrating;
+    $('#overlay').innerHTML = '';
+    const ok = await calibrate();
+    cancelAnimationFrame(state.raf);
+    if (state.aborted) return;
+    if (!ok) { stopStream(); return failScreen(t().hintNoFace); }
+  }
+
   runSeries();
 }
 
 async function runSeries() {
   for (state.round = 0; state.round < CONFIG.rounds; state.round++) {
     if (state.aborted) return;
-    await runRound();
+    const ok = await runRound();
+    if (state.aborted) return;
+    if (!ok) { stopStream(); return failScreen(t().hintNoFace); }
   }
-  if (!state.aborted) finishRecording();
+  finishRecording();
+}
+
+/** Nol nuqtani oladi: yuz topilib, bir muddat qimirlamay tursa. */
+function calibrate(timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    const video = $('#cam');
+    const deadline = performance.now() + timeoutMs;
+    const window_ = [];
+
+    const tick = () => {
+      if (state.aborted) return resolve(false);
+      if (performance.now() > deadline) return resolve(false);
+
+      let r = { face: false };
+      try { r = readFrame(video, performance.now()); } catch { /* kadr tayyor emas */ }
+      window.__face = r;
+
+      if (r.face) {
+        window_.push({ t: performance.now(), yaw: r.yaw, pitch: r.pitch });
+        while (window_.length && performance.now() - window_[0].t > THRESHOLDS.steadyMs) window_.shift();
+        if (window_.length > 5 && performance.now() - window_[0].t >= THRESHOLDS.steadyMs - 50) {
+          const ys = window_.map((x) => x.yaw), ps = window_.map((x) => x.pitch);
+          const spread = Math.max(Math.max(...ys) - Math.min(...ys), Math.max(...ps) - Math.min(...ps));
+          if (spread < THRESHOLDS.steadyDeg) {
+            const avg = (arr) => arr.reduce((s, v) => s + v, 0) / arr.length;
+            setBaseline({ yaw: avg(ys), pitch: avg(ps) });
+            return resolve(true);
+          }
+        }
+      } else {
+        window_.length = 0;
+      }
+      state.raf = requestAnimationFrame(tick);
+    };
+    state.raf = requestAnimationFrame(tick);
+  });
+}
+
+/** Harakat bajarilishini kutadi. Detektor bo'lmasa — vaqt bo'yicha o'tadi. */
+function awaitStep(step, deadline) {
+  return new Promise((resolve) => {
+    const video = $('#cam');
+
+    if (!state.detector) {                       // zaxira rejim: taymer
+      const id = setTimeout(() => resolve(true), step.seconds * 1000);
+      state.timers.push(id);
+      return;
+    }
+
+    let heldSince = 0;
+    const tick = () => {
+      if (state.aborted) return resolve(false);
+      if (performance.now() > deadline) return resolve(false);
+
+      let r = { face: false };
+      try { r = readFrame(video, performance.now()); } catch { /* kadr tayyor emas */ }
+      window.__face = r;   // chegaralarni sozlash uchun: konsolda __face ni qarang
+
+      if (matches(step.key, r)) {
+        if (!heldSince) heldSince = performance.now();
+        if (performance.now() - heldSince >= THRESHOLDS.holdMs) return resolve(true);
+      } else {
+        heldSince = 0;
+      }
+      state.raf = requestAnimationFrame(tick);
+    };
+    state.raf = requestAnimationFrame(tick);
+  });
 }
 
 async function runRound() {
+  for (let attempt = 1; attempt <= CONFIG.roundAttempts; attempt++) {
+    const ok = await playRound();
+    if (state.aborted) return false;
+    if (ok) return true;
+    $('#action-pill').textContent = t().roundFailed;
+    await wait(1.6);
+  }
+  return false;
+}
+
+/** Bitta tekshiruv. true — hammasi bajarildi, false — vaqt tugadi. */
+async function playRound() {
   const script = buildRound();
   const stage = $('#stage');
   renderRoundDots();
   $('#rec-step').innerHTML = `${state.round + 1}<small>/${CONFIG.rounds}</small>`;
 
-  // tekshiruvning o'z taymeri
   let left = CONFIG.roundSeconds;
+  const deadline = performance.now() + CONFIG.roundSeconds * 1000;
   $('#rec-time').innerHTML = `${left}<small>s</small>`;
   const tick = setInterval(() => {
     left = Math.max(0, left - 1);
@@ -370,7 +499,7 @@ async function runRound() {
   state.timers.push(tick);
 
   for (const step of script) {
-    if (state.aborted) { clearInterval(tick); return; }
+    if (state.aborted) { clearInterval(tick); return false; }
 
     $('#action-pill').textContent = t().actions[step.key];
     stage.classList.toggle('processing', !!step.processing);
@@ -385,20 +514,29 @@ async function runRound() {
     } else {
       ov.innerHTML = '';
     }
-
     placeBlob(step.angle);
-    await wait(step.seconds);
-    if (state.aborted) { clearInterval(tick); return; }
+
+    const passed = await awaitStep(step, deadline);
+    if (state.aborted) { clearInterval(tick); return false; }
+    if (!passed) { clearInterval(tick); cleanupRound(); return false; }
 
     if (step.angle !== null && step.angle !== undefined) {
       $('#blob').classList.add('done');   // sariq -> yashil
-      await wait(0.5);
+      await wait(0.4);
     }
   }
 
   clearInterval(tick);
+  cleanupRound();
+  return true;
+}
+
+function cleanupRound() {
+  cancelAnimationFrame(state.raf);
   $('#spinner').hidden = true;
-  stage.classList.remove('processing');
+  $('#stage').classList.remove('processing');
+  $('#blob').className = 'blob';
+  $('#overlay').innerHTML = '';
 }
 
 function stopStream() {

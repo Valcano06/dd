@@ -141,6 +141,13 @@ hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
 .blob.show{opacity:1}
 .blob.done{background:#2fc45c}
 
+/* model yuklanishi */
+.loader{width:min(78vw,360px);text-align:center;color:#444}
+.loader p{margin:0 0 10px;font-size:15px;color:#666}
+.loader-bar{height:6px;border-radius:6px;background:#dcdcdc;overflow:hidden}
+.loader-bar i{display:block;height:100%;width:0;background:#5b5bd6;transition:width .25s}
+#loader-pct{display:inline-block;margin-top:10px;font-size:22px;color:#333}
+
 /* "yuzni kadrda ushlang" paytidagi aylanma */
 .spinner{
   width:54px;height:54px;border-radius:50%;
@@ -152,6 +159,8 @@ hr.thin{border-top:1px solid rgba(255,159,26,.25);margin:12px 0}
 .pill{background:#fff;border-radius:12px;box-shadow:0 3px 14px rgba(0,0,0,.12);
   padding:16px 26px;font-size:21px;min-width:min(66vw,290px);text-align:center;color:#111}
 .err{color:var(--red);text-align:center;max-width:320px}
+.note{color:#8a6d1f;background:#fff6d8;border-radius:10px;padding:10px 14px;
+  font-size:13px;max-width:330px;text-align:center}
 .back-instr{
   position:absolute;left:0;bottom:16px;background:#1d1d1d;color:#fff;border:0;
   border-radius:0 10px 10px 0;padding:12px 18px;font:inherit;font-size:14px;cursor:pointer;

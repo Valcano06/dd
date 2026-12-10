@@ -14,7 +14,14 @@ const TYPES = {
   '.json': 'application/json',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.task': 'application/octet-stream',
 };
+
+// .wasm va .js katta, shuning uchun qo'llab-quvvatlansa gzip bilan beriladi
+const zlib = require('zlib');
+const GZIP = new Set(['.js', '.mjs', '.css', '.html', '.wasm', '.task', '.json']);
 
 const handler = (req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
@@ -23,7 +30,20 @@ const handler = (req, res) => {
   if (!file.startsWith(ROOT)) { res.writeHead(403).end('forbidden'); return; }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'content-type': 'text/plain' }).end('not found'); return; }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    const ext = path.extname(file);
+    const headers = { 'content-type': TYPES[ext] || 'application/octet-stream' };
+    const wantsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    if (wantsGzip && GZIP.has(ext) && buf.length > 1024) {
+      zlib.gzip(buf, (err, out) => {
+        if (err) { res.writeHead(200, headers); return res.end(buf); }
+        headers['content-encoding'] = 'gzip';
+        headers['vary'] = 'Accept-Encoding';
+        res.writeHead(200, headers);
+        res.end(out);
+      });
+      return;
+    }
+    res.writeHead(200, headers);
     res.end(buf);
   });
 };

@@ -72,6 +72,11 @@
     </div>
   </div>
   <div class="rec-body">
+    <div class="loader" id="loader" hidden>
+      <p id="loader-text"></p>
+      <div class="loader-bar"><i id="loader-fill"></i></div>
+      <span id="loader-pct">0%</span>
+    </div>
     <div class="stage" id="stage">
       <div class="blob" id="blob"></div>
       <div class="ring" id="ring">
@@ -82,6 +87,7 @@
     </div>
     <div class="pill" id="action-pill">…</div>
     <p class="err" id="cam-err" hidden></p>
+    <p class="note" id="note" hidden></p>
     <button class="btn-next wide" id="btn-retry" hidden data-t="retry"></button>
   </div>
   <button class="back-instr" id="back-instr">← <span data-t="backToInstructions"></span></button>
