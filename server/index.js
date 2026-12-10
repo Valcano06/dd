@@ -7,6 +7,7 @@ const store = require('./store');
 const { buildChallenge } = require('./challenge');
 
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';   // nginx orqasida 127.0.0.1 qo'ying
 const STATIC_DIR = process.env.STATIC_DIR || path.join(__dirname, '..', 'demo');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS) || 30 * 60 * 1000;
@@ -16,6 +17,7 @@ const PROMPTS_PER_ROUND = Number(process.env.PROMPTS_PER_ROUND) || 4;
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));  // nginx dagi X-Forwarded-For
 app.use(express.json({ limit: '256kb' }));
 
 /* ---------- oddiy rate limit (bitta jarayon uchun) ---------- */
@@ -175,8 +177,8 @@ app.use(express.static(STATIC_DIR, {
   },
 }));
 
-app.listen(PORT, () => {
-  console.log(`liveness server: http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`liveness server: http://${HOST}:${PORT}`);
   console.log(`statik papka: ${STATIC_DIR}`);
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN berilmagan — /api/admin/* o\'chiq');
 });
