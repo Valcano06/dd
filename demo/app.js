@@ -12,6 +12,8 @@ const CONFIG = {
   outroSeconds: 2.5,        // "yuzni kadrda ushlang"
   recordVideo: true,
   detection: true,          // MediaPipe bilan haqiqiy tekshirish
+  apiBase: '',              // backend manzili; bo'sh = shu domen
+  useServer: true,          // sessiya va ketma-ketlikni serverdan olish
   roundAttempts: 2,         // bir tekshiruvni necha marta qayta urinish mumkin
 };
 
@@ -76,6 +78,8 @@ const state = {
   aborted: false,
   detector: false,
   raf: 0,
+  session: null,      // {sessionId, token, script}
+  results: [],        // har bir harakat natijasi (serverga ma'lumot uchun)
   stream: null,
   recorder: null,
   chunks: [],
@@ -249,10 +253,17 @@ function goGuide() {
 
 // Bir tekshiruvning ssenariysi: kameraga qara -> qimirlama -> harakatlar -> yuzni ushla
 function buildRound() {
-  const pool = [...PROMPTS];
-  const picks = [];
-  while (picks.length < CONFIG.promptsPerRound && pool.length) {
-    picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  const serverKeys = state.session?.script?.[state.round];
+  let picks;
+  if (serverKeys) {
+    // Serverda tanlangan ketma-ketlik
+    picks = serverKeys.map((k) => PROMPTS.find((p) => p.key === k)).filter(Boolean);
+  } else {
+    const pool = [...PROMPTS];
+    picks = [];
+    while (picks.length < CONFIG.promptsPerRound && pool.length) {
+      picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    }
   }
   return [
     { key: 'camera', seconds: CONFIG.introSeconds },
@@ -308,6 +319,25 @@ function camFail(hint, code) {
   $('#overlay').innerHTML = '';
 }
 
+/** Serverdan sessiya va harakatlar ketma-ketligini oladi. Server bo'lmasa — null. */
+async function openSession() {
+  if (!CONFIG.useServer) return null;
+  try {
+    const res = await fetch(`${CONFIG.apiBase}/api/liveness/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lang: state.lang }),
+    });
+    if (!res.ok) throw new Error(`session → ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data.script) || !data.script.length) throw new Error('bo\'sh ssenariy');
+    return data;
+  } catch (e) {
+    console.warn('server yo\'q, demo rejimida davom etamiz:', e.message);
+    return null;
+  }
+}
+
 async function startRecording() {
   show('screen-record');
   $('#cam-err').hidden = true;
@@ -319,6 +349,8 @@ async function startRecording() {
   $('#stage')?.classList.remove('processing');
   state.round = 0;
   state.aborted = false;
+  state.results = [];
+  state.session = await openSession();
   renderRoundDots();
 
   // Kamera faqat xavfsiz manzilda ishlaydi: https:// yoki http://localhost.
@@ -516,7 +548,12 @@ async function playRound() {
     }
     placeBlob(step.angle);
 
+    const startedAt = Date.now();
     const passed = await awaitStep(step, deadline);
+    state.results.push({
+      round: state.round + 1, prompt: step.key,
+      passed, ms: Date.now() - startedAt,
+    });
     if (state.aborted) { clearInterval(tick); return false; }
     if (!passed) { clearInterval(tick); cleanupRound(); return false; }
 
@@ -553,17 +590,41 @@ function finishRecording() {
       const blob = new Blob(state.chunks, { type: state.chunks[0].type || 'video/webm' });
       $('#playback').src = URL.createObjectURL(blob);
       $('#playback').hidden = false;
-      // Haqiqiy integratsiyada shu yerda backendga yuboriladi:
-      // const fd = new FormData(); fd.append('video', blob, 'liveness.webm');
-      // fetch('/api/liveness/submit', { method: 'POST', body: fd });
+      submitToServer(blob);
     } else {
       $('#playback').hidden = true;
+      submitToServer(null);
     }
   };
   if (state.recorder && state.recorder.state === 'recording') {
     state.recorder.onstop = done;
     state.recorder.stop();
   } else done();
+}
+
+/** Videoni serverga yuboradi. Server bo'lmasa — jim o'tadi (demo rejimi). */
+async function submitToServer(blob) {
+  const status = $('#submit-status');
+  if (!state.session || !blob) {
+    if (status) { status.hidden = false; status.textContent = t().localOnly; }
+    return;
+  }
+  status.hidden = false;
+  status.textContent = t().uploading;
+  try {
+    const fd = new FormData();
+    fd.append('sessionId', state.session.sessionId);
+    fd.append('token', state.session.token);
+    fd.append('report', JSON.stringify({ steps: state.results, detector: state.detector }));
+    fd.append('video', blob, 'liveness.webm');
+
+    const res = await fetch(`${CONFIG.apiBase}/api/liveness/submit`, { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    status.textContent = t().uploaded;
+  } catch (e) {
+    status.textContent = `${t().uploadFailed} (${e.message})`;
+  }
 }
 
 /* ---------- ulash ---------- */
