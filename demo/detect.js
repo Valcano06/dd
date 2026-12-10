@@ -26,7 +26,10 @@ let baseline = { yaw: 0, pitch: 0 };
 // Ishorani URL dan almashtirish mumkin: ?flipyaw=1 / ?flippitch=1
 const q = new URLSearchParams(location.search);
 const YAW_SIGN   = q.has('flipyaw')   ? -1 : 1;   // musbat = foydalanuvchining CHAP tomoni
-const PITCH_SIGN = q.has('flippitch') ? -1 : 1;   // musbat = YUQORI
+// MediaPipe matritsasi X o'qi atrofidagi musbat burilishni PASTGA deb beradi
+// (o'lchangan: to'g'ri qaraganda -9.4, pastga qaraganda +25.5).
+// Kodning qolgan qismi "musbat = yuqoriga" deb kutadi, shuning uchun teskarilaymiz.
+const PITCH_SIGN = q.has('flippitch') ? 1 : -1;   // musbat = YUQORI
 export function setBaseline(r) { baseline = { yaw: r.yaw, pitch: r.pitch }; }
 export function getBaseline() { return { ...baseline }; }
 
