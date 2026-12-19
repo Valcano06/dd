@@ -2,16 +2,23 @@
   "name": "faceid-sayt",
   "version": "1.0.0",
   "private": true,
-  "description": "Kamera orqali yuzni tanish (Face ID) bilan ro'yxatdan o'tish va kirish",
+  "description": "Pasport rasmi va Azure Face jonlilik tekshiruvi bilan ro'yxatdan o'tish va kirish",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
+    "setup:face-sdk": "node --env-file-if-exists=.env scripts/install-face-sdk.js",
+    "test": "node --disable-warning=ExperimentalWarning test/e2e.js"
   },
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.9"
   },
   "dependencies": {
-    "@vladmandic/face-api": "^1.7.15",
     "express": "^5.3.0"
+  },
+  "optionalDependencies": {
+    "@azure/ai-vision-face-ui": "^1.6.0"
+  },
+  "devDependencies": {
+    "jpeg-js": "^0.4.4"
   }
 }

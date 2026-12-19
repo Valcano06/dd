@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xavfsiz kirish</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 16V10a4 4 0 0 1 4-4h6M32 6h6a4 4 0 0 1 4 4v6M42 32v6a4 4 0 0 1-4 4h-6M16 42h-6a4 4 0 0 1-4-4v-6"/>
+        <path d="M18 20v3M30 20v3M24 20v7h-2M18 31c3.5 3 8.5 3 12 0"/>
+      </svg>
+      <div>
+        <h1>Xavfsiz kirish</h1>
+        <p>Parol, pasport va jonli yuz tekshiruvi</p>
+      </div>
+    </header>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <!-- Kirish / ro'yxatdan o'tish -->
+    <section id="auth" class="card" hidden>
+      <div class="tabs" role="tablist">
+        <button id="tab-login" role="tab" aria-selected="true" aria-controls="form-login">Kirish</button>
+        <button id="tab-register" role="tab" aria-selected="false" aria-controls="form-register">Ro‘yxatdan o‘tish</button>
+      </div>
+
+      <form id="form-login" novalidate>
+        <label>Login
+          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label>Parol
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p class="hint">Paroldan so‘ng kamera ochiladi va yuzingiz tekshiriladi: ekrandagi ko‘rsatmalarga qarab boshingizni buring.</p>
+        <p class="error" role="alert" hidden></p>
+        <button class="primary" type="submit">Davom etish</button>
+      </form>
+
+      <form id="form-register" novalidate hidden>
+        <label>Login
+          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required
+                 minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+">
+        </label>
+        <label><span>Parol <span class="muted">(kamida 8 ta belgi)</span></span>
+          <input name="password" type="password" autocomplete="new-password" required minlength="8">
+        </label>
+        <div class="field">
+          <span class="label">Pasportning rasmli sahifasi</span>
+          <label class="drop" id="passport-drop">
+            <input id="passport" name="passport" type="file" accept="image/jpeg,image/png" required>
+            <img id="passport-preview" alt="Tanlangan pasport rasmi" hidden>
+            <span id="passport-text">Rasm tanlash yoki suratga olish</span>
+          </label>
+          <span class="muted">Yuzingiz aniq ko‘rinsin. Rasm serverda saqlanmaydi.</span>
+        </div>
+        <label class="check">
+          <input name="consent" type="checkbox" required>
+          <span>Yuzim va pasport rasmim shaxsimni tekshirish uchun Microsoft Azure Face xizmatida qayta ishlanishiga roziman.</span>
+        </label>
+        <p class="error" role="alert" hidden></p>
+        <button class="primary" type="submit">Yuz tekshiruviga o‘tish</button>
+      </form>
+    </section>
+
+    <!-- Shaxsiy kabinet -->
+    <section id="dashboard" class="card" hidden>
+      <div class="ok-badge" aria-hidden="true">✓</div>
+      <h2>Xush kelibsiz, <span id="me-name"></span></h2>
+      <p class="muted">Shaxsingiz parol va jonli yuz tekshiruvi orqali tasdiqlandi.</p>
+      <button id="logout" class="primary" type="button">Chiqish</button>
+      <details>
+        <summary>Hisobni o‘chirish</summary>
+        <form id="form-delete" novalidate>
+          <p class="muted">Hisobingiz va Azure’da saqlangan yuz ma’lumotingiz butunlay o‘chiriladi.</p>
+          <label>Parol
+            <input name="password" type="password" autocomplete="current-password" required>
+          </label>
+          <p class="error" role="alert" hidden></p>
+          <button class="danger" type="submit">Butunlay o‘chirish</button>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <!-- Azure jonlilik tekshiruvi shu yerda ochiladi -->
+  <div id="liveness" hidden>
+    <div id="liveness-stage"></div>
+  </div>
+  <div id="busy" hidden><div class="spinner"></div><p id="busy-text">Tekshirilmoqda…</p></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
